@@ -23,10 +23,9 @@ public sealed class WashGame : MonoBehaviour
     private double swapStart;
     private bool swapping;
     private bool incoming;
-    private enum Phase { Shift, Summary, Payment }
+    private enum Phase { Shift, Summary, Payment, Final }
     private Phase phase;
-    private int shiftNumber;
-    private decimal balance;
+    private WashRun run = new WashRun();
     private bool golden;
     private Color regularColor;
 
@@ -57,7 +56,7 @@ public sealed class WashGame : MonoBehaviour
     {
         round = new WashRound(Time.timeAsDouble);
         phase = Phase.Shift;
-        shiftNumber++;
+        hud.SetDaysUntilPayment(run.DaysLeft);
         hud.HideMenu();
         PreparePlate();
         scrubber.enabled = false;
@@ -80,10 +79,14 @@ public sealed class WashGame : MonoBehaviour
             if (phase == Phase.Summary)
             {
                 phase = Phase.Payment;
-                hud.ShowPayment(balance);
+                hud.ShowPayment(run.Balance);
             }
             else
+            {
+                if (phase == Phase.Final)
+                    run = new WashRun();
                 BeginRound();
+            }
             return;
         }
 
@@ -92,9 +95,10 @@ public sealed class WashGame : MonoBehaviour
         hud.Show(round, seconds);
         if (seconds == 0)
         {
-            phase = Phase.Summary;
-            balance += round.EarningsInDollars;
-            hud.ShowSummary(shiftNumber, round);
+            run.FinishShift(round.EarningsInDollars);
+            phase = run.Finished ? Phase.Final : Phase.Summary;
+            hud.SetDaysUntilPayment(run.DaysLeft);
+            hud.ShowSummary(run, round);
             swapping = false;
             scrubber.enabled = false;
             MovePlate(Vector3.zero);

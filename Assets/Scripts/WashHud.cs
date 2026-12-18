@@ -8,6 +8,7 @@ public sealed class WashHud : System.IDisposable
     private readonly RectTransform screen;
     private readonly Text count;
     private readonly Text clock;
+    private readonly Text deadline;
     private readonly Text pay;
     private readonly ShiftMenu menu;
     private int lastSeconds = -1;
@@ -39,6 +40,10 @@ public sealed class WashHud : System.IDisposable
         var bar = Panel(canvas.transform, "Scoreboard", 86);
         count = Label(bar, "Plates", 0, 0.33f, 26);
         clock = Label(bar, "Timer", 0.33f, 0.67f, 40);
+        clock.rectTransform.anchoredPosition = Vector2.up * 12;
+        deadline = Label(bar, "Payment countdown", 0.33f, 0.67f, 18);
+        deadline.rectTransform.anchoredPosition = Vector2.down * 24;
+        deadline.color = new Color32(107, 235, 193, 255);
         pay = Label(bar, "Earnings", 0.67f, 1, 26);
         menu = new ShiftMenu(screen);
     }
@@ -59,7 +64,13 @@ public sealed class WashHud : System.IDisposable
         pay.text = $"Earned: {Dollars(round.EarningsInDollars)}";
     }
 
-    public void ShowSummary(int shift, WashRound round) => menu.ShowSummary(shift, round);
+    public void SetDaysUntilPayment(int days)
+    {
+        deadline.text = days == 1 ? "1 day until payment" : $"{days} days until payment";
+        menu.SetDeadline(deadline.text);
+    }
+
+    public void ShowSummary(WashRun run, WashRound round) => menu.ShowSummary(run, round);
     public void ShowPayment(decimal balance) => menu.ShowPayment(balance);
     public bool ActionContains(Vector2 position) => menu.ActionContains(position);
     public void HideMenu() => menu.Hide();

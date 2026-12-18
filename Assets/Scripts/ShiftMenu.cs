@@ -8,7 +8,7 @@ public sealed class ShiftMenu
     private static readonly Color Mint = new Color32(107, 235, 193, 255);
     private static readonly Color Muted = new Color32(174, 199, 222, 255);
     private readonly RectTransform root, summary, payment, action;
-    private readonly Text heading, actionText, balance;
+    private readonly Text heading, actionText, balance, deadline;
     private readonly (Text Count, Text Amount) regular, gold, total;
     private readonly Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
@@ -18,6 +18,7 @@ public sealed class ShiftMenu
         root.anchorMin = Vector2.zero;
         root.anchorMax = Vector2.one;
         heading = Title(root, "Shift", 0, 253, 800, 42, Color.white);
+        deadline = Title(root, "Payment countdown", 0, 310, 800, 22, Mint);
         summary = Box(root, "Breakdown", 0, 12, 780, 344, new Color32(27, 52, 80, 255));
         Row(125, "TYPE", "WASHED", "EACH", "SUBTOTAL", Muted, 18);
         regular = Row(53, "Regular", "", Dollars(WashRound.DollarsPerPlate), "", Color.white, 26);
@@ -39,16 +40,27 @@ public sealed class ShiftMenu
 
     public void Hide() => root.gameObject.SetActive(false);
 
+    public void SetDeadline(string message) => deadline.text = message;
+
     public bool ActionContains(Vector2 point) =>
         RectTransformUtility.RectangleContainsScreenPoint(action, point);
 
-    public void ShowSummary(int shift, WashRound round)
+    public void ShowSummary(WashRun run, WashRound round)
     {
-        heading.text = $"Shift {shift} complete";
+        heading.fontSize = run.Finished ? 32 : 42;
+        heading.text = $"Shift {run.CompletedShifts} complete";
         SetRow(regular, round.RegularPlates, round.RegularEarnings);
         SetRow(gold, round.GoldenPlates, round.GoldenEarnings);
         SetRow(total, round.Plates, round.EarningsInDollars);
         Show(true);
+        if (run.Finished)
+        {
+            deadline.text = $"Shift {run.CompletedShifts}   |   Final balance: {Dollars(run.Balance)}   |   Debt: {Dollars(WashRun.Debt)}";
+            heading.text = run.DebtCovered
+                ? "Congratulations! You're out of debt!"
+                : "You've been taken to debtors' prison.";
+            actionText.text = "Play Again";
+        }
     }
 
     public void ShowPayment(decimal amount)
