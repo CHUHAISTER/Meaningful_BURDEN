@@ -145,7 +145,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5681920954066602364, guid: d707fb6b22848634eb3919b176e15119, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 5681920954066602364, guid: d707fb6b22848634eb3919b176e15119, type: 3}
       propertyPath: m_LocalPosition.z
@@ -491,7 +491,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1766817117378971468, guid: cae8ca6a8ce79f941aa96bddde519463, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1766817117378971468, guid: cae8ca6a8ce79f941aa96bddde519463, type: 3}
       propertyPath: m_LocalPosition.z
@@ -534,6 +534,54 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: cae8ca6a8ce79f941aa96bddde519463, type: 3}
+--- !u!4 &187530001 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 1766817117378971468, guid: cae8ca6a8ce79f941aa96bddde519463, type: 3}
+  m_PrefabInstance: {fileID: 5552933033034775080}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &187530002
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 187530003}
+  - component: {fileID: 187530004}
+  m_Layer: 0
+  m_Name: WashGame
+  m_TagString: Untagged
+  m_IsActive: 1
+--- !u!4 &187530003
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 187530002}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!114 &187530004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 187530002}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4b5873545cb84ad2b2ae81656008fe35, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::WashGame
+  scrubber: {fileID: 450749855}
+  plate: {fileID: 187530001}
+  gameCamera: {fileID: 519420031}
+  swapDuration: 0.7
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -542,3 +590,4 @@ SceneRoots:
   - {fileID: 619394802}
   - {fileID: 5552933033034775080}
   - {fileID: 12234529}
+  - {fileID: 187530003}
