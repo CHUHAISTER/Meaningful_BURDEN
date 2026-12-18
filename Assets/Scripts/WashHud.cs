@@ -9,7 +9,7 @@ public sealed class WashHud : System.IDisposable
     private readonly Text count;
     private readonly Text clock;
     private readonly Text pay;
-    private readonly Text result;
+    private readonly ShiftMenu menu;
     private int lastSeconds = -1;
     private int lastPlates = -1;
 
@@ -31,7 +31,6 @@ public sealed class WashHud : System.IDisposable
 
         reward = Label(screen, "Payment", 0, 1, 52);
         reward.fontStyle = FontStyle.Bold;
-        reward.text = "+" + Dollars(WashRound.DollarsPerPlate);
         var shadow = reward.gameObject.AddComponent<Outline>();
         shadow.effectColor = new Color32(6, 67, 42, 230);
         shadow.effectDistance = new Vector2(2, -2);
@@ -41,7 +40,7 @@ public sealed class WashHud : System.IDisposable
         count = Label(bar, "Plates", 0, 0.33f, 26);
         clock = Label(bar, "Timer", 0.33f, 0.67f, 40);
         pay = Label(bar, "Earnings", 0.67f, 1, 26);
-        result = Label(Panel(canvas.transform, "Round over", 0), "Summary", 0, 1, 30);
+        menu = new ShiftMenu(screen);
     }
 
     public void Show(WashRound round, int seconds)
@@ -51,9 +50,6 @@ public sealed class WashHud : System.IDisposable
             lastSeconds = seconds;
             clock.text = $"{seconds / 60:00}:{seconds % 60:00}";
             clock.color = seconds <= 10 ? new Color32(255, 140, 108, 255) : Color.white;
-            result.transform.parent.gameObject.SetActive(seconds == 0);
-            if (seconds == 0)
-                result.text = $"Time's up!\n\nPlates washed: {round.Plates}     Earned: {Dollars(round.EarningsInDollars)}\n\nPress R or tap anywhere to play again";
         }
         if (lastPlates == round.Plates)
             return;
@@ -63,7 +59,13 @@ public sealed class WashHud : System.IDisposable
         pay.text = $"Earned: {Dollars(round.EarningsInDollars)}";
     }
 
-    private static string Dollars(decimal amount) =>
+    public void ShowSummary(int shift, WashRound round) => menu.ShowSummary(shift, round);
+    public void ShowPayment(decimal balance) => menu.ShowPayment(balance);
+    public bool ActionContains(Vector2 position) => menu.ActionContains(position);
+    public void HideMenu() => menu.Hide();
+    public void SetReward(decimal amount) => reward.text = "+" + Dollars(amount);
+
+    internal static string Dollars(decimal amount) =>
         "$" + amount.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
 
     private Vector2 CanvasOffset(Vector2 viewportPoint) =>
