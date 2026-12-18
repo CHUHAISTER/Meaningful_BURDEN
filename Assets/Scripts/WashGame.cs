@@ -23,7 +23,11 @@ public sealed class WashGame : MonoBehaviour
     private double swapStart;
     private bool swapping;
     private bool incoming;
-    private bool finished;
+    private enum Phase { Shift, Summary, Payment, Final }
+    private Phase phase;
+    private WashRun run = new WashRun();
+    private bool golden;
+    private Color regularColor;
 
     private void Start()
     {
@@ -31,8 +35,9 @@ public sealed class WashGame : MonoBehaviour
         overlayHome = scrubber.transform.position;
         plateScale = plate.localScale;
         plateRenderer = plate.GetComponent<SpriteRenderer>();
-        plateColor = plateRenderer.color;
+        regularColor = plateRenderer.color;
         hud = new WashHud(transform);
+        scrubber.OnProgressChanged += RevealPlate;
         scrubber.OnPlateCleaned += CompletePlate;
         BeginRound();
     }
@@ -41,14 +46,19 @@ public sealed class WashGame : MonoBehaviour
     {
         hud?.Dispose();
         if (scrubber != null)
+        {
+            scrubber.OnProgressChanged -= RevealPlate;
             scrubber.OnPlateCleaned -= CompletePlate;
+        }
     }
 
     private void BeginRound()
     {
         round = new WashRound(Time.timeAsDouble);
-        finished = false;
-        scrubber.ResetPlate();
+        phase = Phase.Shift;
+        hud.SetDaysUntilPayment(run.DaysLeft);
+        hud.HideMenu();
+        PreparePlate();
         scrubber.enabled = false;
         swapping = incoming = true;
         swapStart = Time.timeAsDouble - PulseDuration - swapDuration * 0.5;
@@ -58,11 +68,25 @@ public sealed class WashGame : MonoBehaviour
 
     private void Update()
     {
-        if (finished)
+        if (phase != Phase.Shift)
         {
-            if (Pointer.current?.press.wasPressedThisFrame == true ||
-                Keyboard.current?.rKey.wasPressedThisFrame == true)
+            var pointer = Pointer.current;
+            bool clicked = pointer != null && pointer.press.wasPressedThisFrame &&
+                hud.ActionContains(pointer.position.ReadValue());
+            if (!clicked && Keyboard.current?.enterKey.wasPressedThisFrame != true)
+                return;
+
+            if (phase == Phase.Summary)
+            {
+                phase = Phase.Payment;
+                hud.ShowPayment(run.Balance);
+            }
+            else
+            {
+                if (phase == Phase.Final)
+                    run = new WashRun();
                 BeginRound();
+            }
             return;
         }
 
@@ -71,7 +95,10 @@ public sealed class WashGame : MonoBehaviour
         hud.Show(round, seconds);
         if (seconds == 0)
         {
-            finished = true;
+            run.FinishShift(round.EarningsInDollars);
+            phase = run.Finished ? Phase.Final : Phase.Summary;
+            hud.SetDaysUntilPayment(run.DaysLeft);
+            hud.ShowSummary(run, round);
             swapping = false;
             scrubber.enabled = false;
             MovePlate(Vector3.zero);
@@ -99,13 +126,30 @@ public sealed class WashGame : MonoBehaviour
 
     private void CompletePlate()
     {
-        if (!round.TryCompletePlate(Time.timeAsDouble))
+        if (phase != Phase.Shift || !round.TryCompletePlate(Time.timeAsDouble, golden))
             return;
 
         scrubber.enabled = false;
         swapping = true;
         incoming = false;
         swapStart = Time.timeAsDouble;
+    }
+
+    private void PreparePlate()
+    {
+        golden = UnityEngine.Random.Range(0, 100) == 0;
+        plateColor = regularColor;
+        plateRenderer.color = plateColor;
+        scrubber.ResetPlate();
+    }
+
+    private void RevealPlate(float progress)
+    {
+        if (golden && progress > 0 && plateColor == regularColor)
+        {
+            plateColor = new Color32(255, 184, 20, 255);
+            plateRenderer.color = plateColor;
+        }
     }
 
     private void AnimateSwap(float elapsed)
@@ -132,7 +176,8 @@ public sealed class WashGame : MonoBehaviour
         // Reuse the same plate and texture once both layers are outside the view.
         if (!incoming)
         {
-            scrubber.ResetPlate();
+            hud.SetReward(round.LastPayment);
+            PreparePlate();
             incoming = true;
             rewardStart = Time.timeAsDouble;
         }
