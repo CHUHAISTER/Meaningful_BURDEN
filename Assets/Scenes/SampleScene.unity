@@ -141,11 +141,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5681920954066602364, guid: d707fb6b22848634eb3919b176e15119, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0
+      value: 0.03
       objectReference: {fileID: 0}
     - target: {fileID: 5681920954066602364, guid: d707fb6b22848634eb3919b176e15119, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 1
+      value: -0.01
       objectReference: {fileID: 0}
     - target: {fileID: 5681920954066602364, guid: d707fb6b22848634eb3919b176e15119, type: 3}
       propertyPath: m_LocalPosition.z
@@ -187,6 +187,91 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 450749855}
   m_SourcePrefab: {fileID: 100100000, guid: d707fb6b22848634eb3919b176e15119, type: 3}
+--- !u!4 &187530001 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 1766817117378971468, guid: cae8ca6a8ce79f941aa96bddde519463, type: 3}
+  m_PrefabInstance: {fileID: 5552933033034775080}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &187530002
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 187530003}
+  - component: {fileID: 187530004}
+  m_Layer: 0
+  m_Name: WashGame
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &187530003
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 187530002}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &187530004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 187530002}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4b5873545cb84ad2b2ae81656008fe35, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::WashGame
+  scrubber: {fileID: 450749855}
+  plate: {fileID: 187530001}
+  gameCamera: {fileID: 519420031}
+  swapDuration: 0.7
+  regularPlatePrice: 10
+  goldenPlateMultiplier: 100
+  baseGoldenChance: 1
+  upgradeConfigs:
+  - type: 0
+    label: Soap
+    baseCost: 0.05
+    costMultiplier: 1.5
+    maxLevel: 5
+    baseValue: 0.18
+    valuePerLevel: 0.14
+  - type: 1
+    label: Sponge
+    baseCost: 12
+    costMultiplier: 1.6
+    maxLevel: 5
+    baseValue: 0.18
+    valuePerLevel: 0.08
+  - type: 2
+    label: Luck
+    baseCost: 18
+    costMultiplier: 1.75
+    maxLevel: 5
+    baseValue: 0.08
+    valuePerLevel: 0.05
+  - type: 3
+    label: Timer
+    baseCost: 15
+    costMultiplier: 1.6
+    maxLevel: 5
+    baseValue: 10
+    valuePerLevel: 10.53
 --- !u!1 &450749854 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 2205171350195877020, guid: d707fb6b22848634eb3919b176e15119, type: 3}
@@ -204,17 +289,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 497269494ef2fa7479e0073ba6bc2e52, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlateScrubber
-  maskResolution: 512
-  progressSampleSize: 64
-  maskPropertyName: _MaskTex
-  targetRenderer: {fileID: 0}
-  brushMaterial: {fileID: 0}
-  brushTexture: {fileID: 0}
-  brushSize: 0.14
+  textureResolution: 256
+  dirtColor: {r: 0.92, g: 0.96, b: 1, a: 0.95}
+  plateRadiusUV: 0.48
+  brushRadius: 0.09
   eraseStrength: 0.18
   stampSpacing: 0.02
   cleanThreshold: 0.85
-  progressCheckInterval: 0.15
+  logProgress: 1
 --- !u!1 &519420028
 GameObject:
   m_ObjectHideFlags: 0
@@ -437,7 +519,11 @@ MonoBehaviour:
         m_SelectedSource:
           rid: -2
         m_Provider2DCache:
-          rid: -2
+          rid: 6310147139207692360
+    - rid: 6310147139207692360
+      type: {class: 'Provider2DCache`1[[UnityEngine.Rendering.Universal.Light2DProvider, Unity.RenderPipelines.Universal.2D.Runtime]]', ns: UnityEngine.Rendering.Universal, asm: Unity.RenderPipelines.Universal.2D.Runtime}
+      data:
+        m_Cache: []
 --- !u!4 &619394802
 Transform:
   m_ObjectHideFlags: 0
@@ -534,54 +620,6 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: cae8ca6a8ce79f941aa96bddde519463, type: 3}
---- !u!4 &187530001 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 1766817117378971468, guid: cae8ca6a8ce79f941aa96bddde519463, type: 3}
-  m_PrefabInstance: {fileID: 5552933033034775080}
-  m_PrefabAsset: {fileID: 0}
---- !u!1 &187530002
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 187530003}
-  - component: {fileID: 187530004}
-  m_Layer: 0
-  m_Name: WashGame
-  m_TagString: Untagged
-  m_IsActive: 1
---- !u!4 &187530003
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 187530002}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_Children: []
-  m_Father: {fileID: 0}
---- !u!114 &187530004
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 187530002}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4b5873545cb84ad2b2ae81656008fe35, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: Assembly-CSharp::WashGame
-  scrubber: {fileID: 450749855}
-  plate: {fileID: 187530001}
-  gameCamera: {fileID: 519420031}
-  swapDuration: 0.7
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

@@ -10,12 +10,12 @@ public class PlateScrubber : MonoBehaviour
     [SerializeField, Range(0.1f, 0.5f)] private float plateRadiusUV = 0.48f;
 
     [Header("Brush Settings")]
-    [SerializeField, Range(0.03f, 0.35f)] private float brushRadius = 0.09f;
-    [SerializeField, Range(0.05f, 1f)] private float eraseStrength = 0.22f;
+    [SerializeField, Range(0.03f, 0.8f)] private float brushRadius = 0.3f;
+    [SerializeField, Range(0.01f, 5f)] private float eraseStrength = 0.6f;
     [SerializeField, Range(0.005f, 0.08f)] private float stampSpacing = 0.015f;
 
     [Header("Completion")]
-    [SerializeField, Range(0.5f, 0.99f)] private float cleanThreshold = 0.90f;
+    [SerializeField, Range(0.5f, 0.99f)] private float cleanThreshold = 0.85f;
     [SerializeField] private bool logProgress = true;
 
     public float CleanProgress { get; private set; }
@@ -173,8 +173,8 @@ public class PlateScrubber : MonoBehaviour
 
     public void SetBrushStats(float newRadius, float newStrength)
     {
-        brushRadius = Mathf.Clamp(newRadius, 0.03f, 0.35f);
-        eraseStrength = Mathf.Clamp(newStrength, 0.05f, 1f);
+        brushRadius = Mathf.Clamp(newRadius, 0.03f, 0.8f);
+        eraseStrength = Mathf.Clamp(newStrength, 0.01f, 5f);
     }
 
     private void CreateRuntimeMaterial()

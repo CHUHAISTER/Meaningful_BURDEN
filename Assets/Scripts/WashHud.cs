@@ -1,7 +1,8 @@
+using System;
 using UnityEngine;
 using UnityEngine.UI;
 
-public sealed class WashHud : System.IDisposable
+public sealed class WashHud : IDisposable
 {
     private readonly Text reward;
     private readonly RawImage glow;
@@ -14,9 +15,11 @@ public sealed class WashHud : System.IDisposable
     private int lastSeconds = -1;
     private int lastPlates = -1;
 
+    public event Action<UpgradeType> OnUpgradeClicked;
+
     public WashHud(Transform parent)
     {
-        var canvas = new GameObject("Wash HUD", typeof(Canvas), typeof(CanvasScaler));
+        var canvas = new GameObject("Wash HUD", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
         canvas.transform.SetParent(parent, false);
         canvas.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
         var scaler = canvas.GetComponent<CanvasScaler>();
@@ -45,7 +48,9 @@ public sealed class WashHud : System.IDisposable
         deadline.rectTransform.anchoredPosition = Vector2.down * 24;
         deadline.color = new Color32(107, 235, 193, 255);
         pay = Label(bar, "Earnings", 0.67f, 1, 26);
+
         menu = new ShiftMenu(screen);
+        menu.OnUpgradeClicked += HandleUpgradeClicked;
     }
 
     public void Show(WashRound round, int seconds)
@@ -72,7 +77,10 @@ public sealed class WashHud : System.IDisposable
 
     public void ShowSummary(WashRun run, WashRound round) => menu.ShowSummary(run, round);
     public void ShowPayment(decimal balance) => menu.ShowPayment(balance);
+    public void ShowPayment(decimal balance, WashUpgrades upgrades) => menu.ShowPayment(balance, upgrades);
+    public void RefreshUpgrades(decimal balance, WashUpgrades upgrades) => menu.RefreshUpgrades(balance, upgrades);
     public bool ActionContains(Vector2 position) => menu.ActionContains(position);
+    public bool TryGetUpgradeAt(Vector2 position, out UpgradeType upgrade) => menu.TryGetUpgradeAt(position, out upgrade);
     public void HideMenu() => menu.Hide();
     public void SetReward(decimal amount) => reward.text = "+" + Dollars(amount);
 
@@ -102,6 +110,8 @@ public sealed class WashHud : System.IDisposable
         glow.color = new Color(1, 1, 1, intensity);
     }
 
+    private void HandleUpgradeClicked(UpgradeType type) => OnUpgradeClicked?.Invoke(type);
+
     // Bake a soft white rim once and reuse it for every arrival.
     private static Texture2D CreateGlow()
     {
@@ -123,8 +133,10 @@ public sealed class WashHud : System.IDisposable
 
     public void Dispose()
     {
+        if (menu != null)
+            menu.OnUpgradeClicked -= HandleUpgradeClicked;
         if (glow != null)
-            Object.Destroy(glow.texture);
+            UnityEngine.Object.Destroy(glow.texture);
     }
 
     private static Transform Panel(Transform parent, string name, float height)
