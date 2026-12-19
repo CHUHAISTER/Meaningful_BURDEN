@@ -295,6 +295,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlateScrubber
   textureResolution: 256
+  bubbleSprites:
+  - {fileID: -8681287822074685393, guid: 49e0aeccc649da646af79e2f6bacdd80, type: 3}
+  - {fileID: -2796361550940314930, guid: 9b5cc97ff506d3342a770d03dd10a339, type: 3}
+  - {fileID: -7777677617168718088, guid: fa20396a0451a6f4e865af9e83be0549, type: 3}
   dirtColor: {r: 0.92, g: 0.96, b: 1, a: 0.95}
   plateRadiusUV: 0.48
   brushRadius: 0.09
@@ -552,29 +556,13 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
-    - target: {fileID: 1220703272936837789, guid: cae8ca6a8ce79f941aa96bddde519463, type: 3}
-      propertyPath: m_Size.x
-      value: 0.16
-      objectReference: {fileID: 0}
-    - target: {fileID: 1220703272936837789, guid: cae8ca6a8ce79f941aa96bddde519463, type: 3}
-      propertyPath: m_Size.y
-      value: 0.16
-      objectReference: {fileID: 0}
-    - target: {fileID: 1220703272936837789, guid: cae8ca6a8ce79f941aa96bddde519463, type: 3}
-      propertyPath: m_Sprite
-      value: 
-      objectReference: {fileID: 10907, guid: 0000000000000000f000000000000000, type: 0}
-    - target: {fileID: 1220703272936837789, guid: cae8ca6a8ce79f941aa96bddde519463, type: 3}
-      propertyPath: m_WasSpriteAssigned
-      value: 1
-      objectReference: {fileID: 0}
     - target: {fileID: 1766817117378971468, guid: cae8ca6a8ce79f941aa96bddde519463, type: 3}
       propertyPath: m_LocalScale.x
-      value: 5
+      value: 1.6
       objectReference: {fileID: 0}
     - target: {fileID: 1766817117378971468, guid: cae8ca6a8ce79f941aa96bddde519463, type: 3}
       propertyPath: m_LocalScale.y
-      value: 5
+      value: 1.6
       objectReference: {fileID: 0}
     - target: {fileID: 1766817117378971468, guid: cae8ca6a8ce79f941aa96bddde519463, type: 3}
       propertyPath: m_LocalPosition.x

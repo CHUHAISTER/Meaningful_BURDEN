@@ -6,6 +6,7 @@ public class PlateScrubber : MonoBehaviour
 {
     [Header("Layer Settings")]
     [SerializeField] private int textureResolution = 256;
+    [SerializeField] private Sprite[] bubbleSprites;
     [SerializeField] private Color dirtColor = new Color(0.92f, 0.96f, 1f, 0.95f);
     [SerializeField, Range(0.1f, 0.5f)] private float plateRadiusUV = 0.48f;
 
@@ -28,7 +29,8 @@ public class PlateScrubber : MonoBehaviour
     private Material _runtimeMaterial;
     private Color32[] _pixels;
     private float[] _alpha;
-    private bool[] _insidePlate;
+    private Color32[][] _bubbleLayers;
+    private int _nextLayer;
     private float _initialAlphaSum;
     private float _currentAlphaSum;
 
@@ -50,7 +52,11 @@ public class PlateScrubber : MonoBehaviour
 
         CreateRuntimeMaterial();
         CreateDirtTexture();
+        _bubbleLayers = new Color32[bubbleSprites?.Length ?? 0][];
+        for (int i = 0; i < _bubbleLayers.Length; i++)
+            _bubbleLayers[i] = CreateLayer(bubbleSprites[i]);
         ResetPlate();
+        _nextLayer = 0; // WashGame prepares the first playable plate in Start.
     }
 
     private void OnDestroy()
@@ -126,6 +132,32 @@ public class PlateScrubber : MonoBehaviour
         }
     }
 
+    private Color32[] CreateLayer(Sprite sprite)
+    {
+        var layer = new Color32[_pixels.Length];
+        Texture2D texture = sprite != null ? sprite.texture : null;
+        Rect rect = sprite != null ? sprite.rect : default;
+        float diameter = 2f * plateRadiusUV;
+        float scale = Mathf.Max(rect.width, rect.height) / diameter;
+        for (int i = 0; i < layer.Length; i++)
+        {
+            float x = (i % textureResolution + 0.5f) / textureResolution - 0.5f;
+            float y = (i / textureResolution + 0.5f) / textureResolution - 0.5f;
+            if (texture == null || !texture.isReadable)
+            {
+                if (x * x + y * y <= plateRadiusUV * plateRadiusUV)
+                    layer[i] = dirtColor;
+                continue;
+            }
+
+            // Fit the sliced artwork without stretching it or sampling the transparent canvas.
+            Vector2 point = rect.center + new Vector2(x, y) * scale;
+            if (rect.Contains(point))
+                layer[i] = texture.GetPixelBilinear(point.x / texture.width, point.y / texture.height);
+        }
+        return layer;
+    }
+
     public void ResetPlate()
     {
         IsClean = false;
@@ -134,37 +166,14 @@ public class PlateScrubber : MonoBehaviour
         _currentAlphaSum = 0f;
         _initialAlphaSum = 0f;
 
-        float startAlpha = Mathf.Clamp01(dirtColor.a);
-        Color32 fill = dirtColor;
-        Vector2 center = new Vector2(0.5f, 0.5f);
-        float radiusSq = plateRadiusUV * plateRadiusUV;
-
-        for (int y = 0; y < textureResolution; y++)
+        if (_bubbleLayers.Length == 0)
+            _bubbleLayers = new[] { CreateLayer(null) };
+        Array.Copy(_bubbleLayers[_nextLayer], _pixels, _pixels.Length);
+        _nextLayer = (_nextLayer + 1) % _bubbleLayers.Length;
+        for (int i = 0; i < _pixels.Length; i++)
         {
-            float v = (y + 0.5f) / textureResolution;
-            for (int x = 0; x < textureResolution; x++)
-            {
-                float u = (x + 0.5f) / textureResolution;
-                int index = y * textureResolution + x;
-
-                float dx = u - center.x;
-                float dy = v - center.y;
-                bool inside = (dx * dx + dy * dy) <= radiusSq;
-
-                _insidePlate[index] = inside;
-
-                if (inside)
-                {
-                    _alpha[index] = startAlpha;
-                    _pixels[index] = fill;
-                    _initialAlphaSum += startAlpha;
-                }
-                else
-                {
-                    _alpha[index] = 0f;
-                    _pixels[index] = new Color32(0, 0, 0, 0);
-                }
-            }
+            _alpha[i] = _pixels[i].a / 255f;
+            _initialAlphaSum += _alpha[i];
         }
 
         _currentAlphaSum = _initialAlphaSum;
@@ -219,7 +228,6 @@ public class PlateScrubber : MonoBehaviour
         int totalPixels = textureResolution * textureResolution;
         _pixels = new Color32[totalPixels];
         _alpha = new float[totalPixels];
-        _insidePlate = new bool[totalPixels];
 
         if (_runtimeMaterial != null)
         {
@@ -300,7 +308,7 @@ public class PlateScrubber : MonoBehaviour
                 }
 
                 int index = y * textureResolution + x;
-                if (!_insidePlate[index] || _alpha[index] <= 0f)
+                if (_alpha[index] <= 0f)
                 {
                     continue;
                 }
