@@ -11,6 +11,7 @@ public sealed class WashHud : IDisposable
     private readonly Text clock;
     private readonly Text deadline;
     private readonly Text pay;
+    private readonly Text liveStats;
     private readonly ShiftMenu menu;
     private int lastSeconds = -1;
     private int lastPlates = -1;
@@ -49,6 +50,17 @@ public sealed class WashHud : IDisposable
         deadline.color = new Color32(107, 235, 193, 255);
         pay = Label(bar, "Earnings", 0.67f, 1, 26);
 
+        var statsBar = (RectTransform)Panel(canvas.transform, "Stats bar", 34);
+        statsBar.anchoredPosition = new Vector2(0, -86);
+        statsBar.GetComponent<Image>().color = new Color32(16, 35, 59, 210);
+        liveStats = Label(statsBar, "Stats", 0, 1, 17);
+        liveStats.color = Color.white;
+        liveStats.fontStyle = FontStyle.Bold;
+        liveStats.horizontalOverflow = HorizontalWrapMode.Overflow;
+        liveStats.verticalOverflow = VerticalWrapMode.Overflow;
+        liveStats.raycastTarget = false;
+        liveStats.text = "Plate: -";
+
         menu = new ShiftMenu(screen);
         menu.OnUpgradeClicked += HandleUpgradeClicked;
     }
@@ -69,6 +81,13 @@ public sealed class WashHud : IDisposable
         pay.text = $"Earned: {Dollars(round.EarningsInDollars)}";
     }
 
+    public void SetStats(WashUpgrades upgrades, decimal regularPrice, decimal goldenPrice, float goldenChance)
+    {
+        liveStats.text =
+            $"Plate: {Dollars(regularPrice)}   |   Gold: {Dollars(goldenPrice)} ({goldenChance * 100f:0.#}%)   |   " +
+            $"Soap: {upgrades.EraseStrength:0.##}   |   Sponge: {upgrades.BrushRadius:0.##}   |   Time: {upgrades.ShiftDuration:0.#}s";
+    }
+
     public void SetDaysUntilPayment(int days)
     {
         deadline.text = days == 1 ? "1 day until payment" : $"{days} days until payment";
@@ -78,7 +97,11 @@ public sealed class WashHud : IDisposable
     public void ShowSummary(WashRun run, WashRound round) => menu.ShowSummary(run, round);
     public void ShowPayment(decimal balance) => menu.ShowPayment(balance);
     public void ShowPayment(decimal balance, WashUpgrades upgrades) => menu.ShowPayment(balance, upgrades);
+    public void ShowPayment(decimal balance, WashUpgrades upgrades, decimal regularPrice, decimal goldenPrice, float goldenChance) =>
+        menu.ShowPayment(balance, upgrades, regularPrice, goldenPrice, goldenChance);
     public void RefreshUpgrades(decimal balance, WashUpgrades upgrades) => menu.RefreshUpgrades(balance, upgrades);
+    public void RefreshUpgrades(decimal balance, WashUpgrades upgrades, decimal regularPrice, decimal goldenPrice, float goldenChance) =>
+        menu.RefreshUpgrades(balance, upgrades, regularPrice, goldenPrice, goldenChance);
     public bool ActionContains(Vector2 position) => menu.ActionContains(position);
     public bool TryGetUpgradeAt(Vector2 position, out UpgradeType upgrade) => menu.TryGetUpgradeAt(position, out upgrade);
     public void HideMenu() => menu.Hide();

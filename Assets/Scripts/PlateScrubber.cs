@@ -10,8 +10,8 @@ public class PlateScrubber : MonoBehaviour
     [SerializeField, Range(0.1f, 0.5f)] private float plateRadiusUV = 0.48f;
 
     [Header("Brush Settings")]
-    [SerializeField, Range(0.03f, 0.8f)] private float brushRadius = 0.3f;
-    [SerializeField, Range(0.01f, 5f)] private float eraseStrength = 0.6f;
+    [SerializeField, Range(0.03f, 0.8f)] private float brushRadius = 0.12f;
+    [SerializeField, Range(0.01f, 5f)] private float eraseStrength = 0.25f;
     [SerializeField, Range(0.005f, 0.08f)] private float stampSpacing = 0.015f;
 
     [Header("Completion")]
@@ -27,6 +27,7 @@ public class PlateScrubber : MonoBehaviour
     private Texture2D _dirtTexture;
     private Material _runtimeMaterial;
     private Color32[] _pixels;
+    private float[] _alpha;
     private bool[] _insidePlate;
     private float _initialAlphaSum;
     private float _currentAlphaSum;
@@ -133,6 +134,7 @@ public class PlateScrubber : MonoBehaviour
         _currentAlphaSum = 0f;
         _initialAlphaSum = 0f;
 
+        float startAlpha = Mathf.Clamp01(dirtColor.a);
         Color32 fill = dirtColor;
         Vector2 center = new Vector2(0.5f, 0.5f);
         float radiusSq = plateRadiusUV * plateRadiusUV;
@@ -153,11 +155,13 @@ public class PlateScrubber : MonoBehaviour
 
                 if (inside)
                 {
+                    _alpha[index] = startAlpha;
                     _pixels[index] = fill;
-                    _initialAlphaSum += fill.a;
+                    _initialAlphaSum += startAlpha;
                 }
                 else
                 {
+                    _alpha[index] = 0f;
                     _pixels[index] = new Color32(0, 0, 0, 0);
                 }
             }
@@ -214,6 +218,7 @@ public class PlateScrubber : MonoBehaviour
 
         int totalPixels = textureResolution * textureResolution;
         _pixels = new Color32[totalPixels];
+        _alpha = new float[totalPixels];
         _insidePlate = new bool[totalPixels];
 
         if (_runtimeMaterial != null)
@@ -279,7 +284,8 @@ public class PlateScrubber : MonoBehaviour
         int maxY = Mathf.Min(textureResolution - 1, centerY + radiusPx);
 
         float radiusPxSq = radiusPx * radiusPx;
-        float maxErase = 255f * eraseStrength;
+        float overlapScale = Mathf.Clamp01(stampSpacing / Mathf.Max(brushRadius, stampSpacing));
+        float perStampErase = eraseStrength * overlapScale;
 
         for (int y = minY; y <= maxY; y++)
         {
@@ -294,19 +300,19 @@ public class PlateScrubber : MonoBehaviour
                 }
 
                 int index = y * textureResolution + x;
-                if (!_insidePlate[index] || _pixels[index].a == 0)
+                if (!_insidePlate[index] || _alpha[index] <= 0f)
                 {
                     continue;
                 }
 
                 float t = 1f - Mathf.Sqrt(distSq) / radiusPx;
-                byte oldAlpha = _pixels[index].a;
-                int delta = Mathf.Max(1, Mathf.RoundToInt(maxErase * t));
-                byte newAlpha = (byte)Mathf.Max(0, oldAlpha - delta);
+                float oldAlpha = _alpha[index];
+                float newAlpha = Mathf.Max(0f, oldAlpha - perStampErase * t);
 
-                if (newAlpha != oldAlpha)
+                if (newAlpha < oldAlpha)
                 {
-                    _pixels[index].a = newAlpha;
+                    _alpha[index] = newAlpha;
+                    _pixels[index].a = (byte)Mathf.RoundToInt(newAlpha * 255f);
                     _currentAlphaSum -= (oldAlpha - newAlpha);
                     _isDirty = true;
                 }
@@ -332,6 +338,7 @@ public class PlateScrubber : MonoBehaviour
 
             for (int i = 0; i < _pixels.Length; i++)
             {
+                _alpha[i] = 0f;
                 _pixels[i].a = 0;
             }
 

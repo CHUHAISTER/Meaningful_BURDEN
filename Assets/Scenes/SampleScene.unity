@@ -240,38 +240,43 @@ MonoBehaviour:
   plate: {fileID: 187530001}
   gameCamera: {fileID: 519420031}
   swapDuration: 0.7
-  regularPlatePrice: 10
   goldenPlateMultiplier: 100
-  baseGoldenChance: 1
   upgradeConfigs:
   - type: 0
-    label: Soap
-    baseCost: 0.05
-    costMultiplier: 1.5
-    maxLevel: 5
-    baseValue: 0.18
-    valuePerLevel: 0.14
+    label: Restaurant
+    baseCost: 1
+    costMultiplier: 1.4
+    maxLevel: 10
+    baseValue: 10.01
+    valuePerLevel: 0.02
   - type: 1
-    label: Sponge
-    baseCost: 12
-    costMultiplier: 1.6
-    maxLevel: 5
-    baseValue: 0.18
+    label: Soap
+    baseCost: 5
+    costMultiplier: 1.24
+    maxLevel: 10
+    baseValue: 0.25
     valuePerLevel: 0.08
   - type: 2
-    label: Luck
-    baseCost: 18
-    costMultiplier: 1.75
-    maxLevel: 5
-    baseValue: 0.08
-    valuePerLevel: 0.05
+    label: Sponge
+    baseCost: 15
+    costMultiplier: 1.18
+    maxLevel: 10
+    baseValue: 0.12
+    valuePerLevel: 0.025
   - type: 3
     label: Timer
-    baseCost: 15
-    costMultiplier: 1.6
-    maxLevel: 5
-    baseValue: 10
-    valuePerLevel: 10.53
+    baseCost: 50
+    costMultiplier: 1.12
+    maxLevel: 10
+    baseValue: 30
+    valuePerLevel: 3
+  - type: 4
+    label: Golden Plate
+    baseCost: 150
+    costMultiplier: 1.196
+    maxLevel: 10
+    baseValue: 0.5
+    valuePerLevel: 0.02
 --- !u!1 &450749854 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 2205171350195877020, guid: d707fb6b22848634eb3919b176e15119, type: 3}

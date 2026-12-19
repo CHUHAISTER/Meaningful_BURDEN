@@ -42,11 +42,11 @@ public sealed class WashUpgrades
     {
         return new[]
         {
-            new UpgradeConfig { type = UpgradeType.Restaurant, label = "Restaurant", baseCost = 1f, costMultiplier = 1.40f, maxLevel = 10, baseValue = 0f, valuePerLevel = 0.02f },
-            new UpgradeConfig { type = UpgradeType.Soap, label = "Soap", baseCost = 5f, costMultiplier = 1.24f, maxLevel = 10, baseValue = 0.6f, valuePerLevel = 0.15f },
-            new UpgradeConfig { type = UpgradeType.Sponge, label = "Sponge", baseCost = 15f, costMultiplier = 1.18f, maxLevel = 10, baseValue = 0.3f, valuePerLevel = 0.025f },
+            new UpgradeConfig { type = UpgradeType.Restaurant, label = "Restaurant", baseCost = 1f, costMultiplier = 1.40f, maxLevel = 10, baseValue = 0.01f, valuePerLevel = 0.02f },
+            new UpgradeConfig { type = UpgradeType.Soap, label = "Soap", baseCost = 5f, costMultiplier = 1.24f, maxLevel = 10, baseValue = 0.25f, valuePerLevel = 0.08f },
+            new UpgradeConfig { type = UpgradeType.Sponge, label = "Sponge", baseCost = 15f, costMultiplier = 1.18f, maxLevel = 10, baseValue = 0.12f, valuePerLevel = 0.025f },
             new UpgradeConfig { type = UpgradeType.Timer, label = "Timer", baseCost = 50f, costMultiplier = 1.12f, maxLevel = 10, baseValue = 30f, valuePerLevel = 3f },
-            new UpgradeConfig { type = UpgradeType.GoldenPlate, label = "Golden Plate", baseCost = 150f, costMultiplier = 1.196f, maxLevel = 10, baseValue = 0f, valuePerLevel = 0.02f }
+            new UpgradeConfig { type = UpgradeType.GoldenPlate, label = "Golden Plate", baseCost = 150f, costMultiplier = 1.196f, maxLevel = 10, baseValue = 0.01f, valuePerLevel = 0.02f }
         };
     }
 
@@ -77,8 +77,6 @@ public sealed class WashUpgrades
         UpgradeConfig config = _configs[(int)type];
         return config.baseValue + (GetLevel(type) - 1) * config.valuePerLevel;
     }
-
-    public float GetStep(UpgradeType type) => _configs[(int)type].valuePerLevel;
 
     public decimal GetCost(UpgradeType type)
     {
@@ -115,11 +113,11 @@ public sealed class WashUpgrades
         }
     }
 
-    public decimal PlatePriceBonus => Math.Round((decimal)Mathf.Max(0f, (GetLevel(UpgradeType.Restaurant) - 1) * GetStep(UpgradeType.Restaurant)), 2, MidpointRounding.AwayFromZero);
+    public decimal RegularPlatePrice => Math.Max(0m, Math.Round((decimal)GetValue(UpgradeType.Restaurant), 2, MidpointRounding.AwayFromZero));
     public float EraseStrength => Mathf.Clamp(GetValue(UpgradeType.Soap), 0.01f, 5f);
     public float BrushRadius => Mathf.Clamp(GetValue(UpgradeType.Sponge), 0.03f, 0.8f);
     public float ShiftDuration => Mathf.Max(1f, GetValue(UpgradeType.Timer));
-    public float GoldenBonus => Mathf.Max(0f, (GetLevel(UpgradeType.GoldenPlate) - 1) * GetStep(UpgradeType.GoldenPlate));
+    public float GoldenChance => Mathf.Clamp01(GetValue(UpgradeType.GoldenPlate));
 
     private static UpgradeConfig[] BuildConfigTable(UpgradeConfig[] source)
     {

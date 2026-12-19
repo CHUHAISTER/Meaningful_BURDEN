@@ -10,13 +10,7 @@ public sealed class WashGame : MonoBehaviour
     [SerializeField] private Transform plate;
     [SerializeField] private Camera gameCamera;
     [SerializeField, Min(0.1f)] private float swapDuration = 0.7f;
-
-    [Header("Plate Pricing")]
-    [SerializeField, Min(0f)] private float regularPlatePrice = 0.01f;
-
-    [Header("Golden Plate")]
     [SerializeField, Min(1f)] private float goldenPlateMultiplier = 100f;
-    [SerializeField, Range(0f, 1f)] private float baseGoldenChance = 0.01f;
 
     [Header("Upgrades")]
     [SerializeField] private UpgradeConfig[] upgradeConfigs = WashUpgrades.CreateDefaultConfigs();
@@ -40,9 +34,10 @@ public sealed class WashGame : MonoBehaviour
     private bool golden;
     private Color regularColor;
 
-    private decimal RegularPrice => Math.Round((decimal)regularPlatePrice, 2, MidpointRounding.AwayFromZero);
+    private decimal CurrentRegularPrice => upgrades.RegularPlatePrice;
     private decimal GoldenMultiplier => (decimal)Mathf.Max(1f, goldenPlateMultiplier);
-    private float CurrentGoldenChance => Mathf.Clamp01(baseGoldenChance + upgrades.GoldenBonus);
+    private decimal CurrentGoldenPrice => Math.Round(CurrentRegularPrice * GoldenMultiplier, 2, MidpointRounding.AwayFromZero);
+    private float CurrentGoldenChance => upgrades.GoldenChance;
 
     private void Start()
     {
@@ -74,9 +69,10 @@ public sealed class WashGame : MonoBehaviour
     private void BeginRound()
     {
         double duration = upgrades.ShiftDuration;
-        round = new WashRound(Time.timeAsDouble, RegularPrice, GoldenMultiplier, duration);
+        round = new WashRound(Time.timeAsDouble, CurrentRegularPrice, GoldenMultiplier, duration);
         phase = Phase.Shift;
         hud.SetDaysUntilPayment(run.DaysLeft);
+        hud.SetStats(upgrades, CurrentRegularPrice, CurrentGoldenPrice, CurrentGoldenChance);
         hud.HideMenu();
         PreparePlate();
         scrubber.enabled = false;
@@ -107,7 +103,7 @@ public sealed class WashGame : MonoBehaviour
             if (phase == Phase.Summary)
             {
                 phase = Phase.Payment;
-                hud.ShowPayment(run.Balance, upgrades);
+                hud.ShowPayment(run.Balance, upgrades, CurrentRegularPrice, CurrentGoldenPrice, CurrentGoldenChance);
             }
             else
             {
@@ -171,7 +167,8 @@ public sealed class WashGame : MonoBehaviour
 
         decimal ignored = cost;
         upgrades.TryBuy(type, ref ignored);
-        hud.RefreshUpgrades(run.Balance, upgrades);
+        hud.RefreshUpgrades(run.Balance, upgrades, CurrentRegularPrice, CurrentGoldenPrice, CurrentGoldenChance);
+        hud.SetStats(upgrades, CurrentRegularPrice, CurrentGoldenPrice, CurrentGoldenChance);
         scrubber.SetBrushStats(upgrades.BrushRadius, upgrades.EraseStrength);
     }
 

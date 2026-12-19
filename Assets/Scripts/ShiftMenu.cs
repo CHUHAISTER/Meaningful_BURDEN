@@ -13,7 +13,7 @@ public sealed class ShiftMenu
     private static readonly Color MaxedBg = new Color32(34, 92, 79, 255);
 
     private readonly RectTransform root, summary, payment, action;
-    private readonly Text heading, actionText, balance, deadline;
+    private readonly Text heading, actionText, balance, stats, deadline;
     private readonly (Text Count, Text Price, Text Amount) regular, gold, total;
     private readonly UpgradeRow[] upgradeRows;
     private readonly Canvas canvas;
@@ -48,14 +48,17 @@ public sealed class ShiftMenu
         Box(summary, "Divider", 0, -61, 710, 2, Muted);
         total = Row(-112, "Total", "", "", "", Mint, 30);
 
-        payment = Box(root, "Payment", 0, 0, 780, 410, Ink);
-        balance = Title(payment, "Balance", 0, 152, 780, 32, Mint);
+        payment = Box(root, "Payment", 0, 0, 780, 450, Ink);
+        balance = Title(payment, "Balance", 0, 180, 780, 32, Mint);
+        stats = Label(payment, "", 0, 145, 780, 32, 16, new Color32(225, 240, 255, 255), TextAnchor.MiddleCenter);
+        stats.horizontalOverflow = HorizontalWrapMode.Overflow;
+        stats.verticalOverflow = VerticalWrapMode.Overflow;
 
-        var upgradesCard = Box(payment, "Upgrades", -194, -24, 360, 260, new Color32(119, 193, 255, 255));
-        Title(upgradesCard, "Upgrades", 0, 104, 340, 24, Ink);
+        var upgradesCard = Box(payment, "Upgrades", -194, -20, 360, 290, new Color32(119, 193, 255, 255));
+        Title(upgradesCard, "Upgrades", 0, 118, 340, 24, Ink);
         upgradeRows = BuildUpgradeRows(upgradesCard);
 
-        Card(194, "Debt payments", new Color32(255, 161, 132, 255), -24, 260);
+        Card(194, "Debt payments", new Color32(255, 161, 132, 255), -20, 290);
 
         action = Box(root, "Continue", 0, -245, 360, 78, Mint);
         actionText = Title(action, "Continue", 0, 0, 350, 26, Ink);
@@ -108,18 +111,37 @@ public sealed class ShiftMenu
     {
         heading.text = "Payment";
         balance.text = "Available balance   " + Dollars(amount);
+        stats.text = "";
         Show(false);
     }
 
     public void ShowPayment(decimal amount, WashUpgrades upgrades)
     {
         RefreshUpgrades(amount, upgrades);
-        ShowPayment(amount);
+        heading.text = "Payment";
+        Show(false);
+    }
+
+    public void ShowPayment(decimal amount, WashUpgrades upgrades, decimal regularPrice, decimal goldenPrice, float goldenChance)
+    {
+        RefreshUpgrades(amount, upgrades, regularPrice, goldenPrice, goldenChance);
+        heading.text = "Payment";
+        Show(false);
     }
 
     public void RefreshUpgrades(decimal amount, WashUpgrades upgrades)
     {
+        decimal regularPrice = upgrades.RegularPlatePrice;
+        decimal goldenPrice = Math.Round(regularPrice * WashRound.DefaultGoldenMultiplier, 2, MidpointRounding.AwayFromZero);
+        RefreshUpgrades(amount, upgrades, regularPrice, goldenPrice, upgrades.GoldenChance);
+    }
+
+    public void RefreshUpgrades(decimal amount, WashUpgrades upgrades, decimal regularPrice, decimal goldenPrice, float goldenChance)
+    {
         balance.text = "Available balance   " + Dollars(amount);
+        stats.text =
+            $"Plate: {Dollars(regularPrice)}   |   Gold: {Dollars(goldenPrice)} ({goldenChance * 100f:0.#}%)   |   " +
+            $"Soap: {upgrades.EraseStrength:0.##}   |   Sponge: {upgrades.BrushRadius:0.##}   |   Time: {upgrades.ShiftDuration:0.#}s";
 
         for (int i = 0; i < upgradeRows.Length; i++)
         {
@@ -167,15 +189,15 @@ public sealed class ShiftMenu
     {
         var types = (UpgradeType[])Enum.GetValues(typeof(UpgradeType));
         var rows = new UpgradeRow[types.Length];
-        float startY = 56f;
-        float stepY = 44f;
+        float startY = 74f;
+        float stepY = 42f;
 
         for (int i = 0; i < types.Length; i++)
         {
             UpgradeType type = types[i];
             float y = startY - i * stepY;
 
-            var rect = Box(card, type + " button", 0, y, 324, 38, AffordableBg);
+            var rect = Box(card, type + " button", 0, y, 324, 36, AffordableBg);
             var bg = rect.GetComponent<Image>();
             bg.raycastTarget = true;
 
@@ -189,10 +211,12 @@ public sealed class ShiftMenu
             button.colors = colors;
             button.onClick.AddListener(() => OnUpgradeClicked?.Invoke(type));
 
-            var nameText = Label(rect, type.ToString(), -57, 0, 186, 34, 16, Color.white, TextAnchor.MiddleLeft);
-            var costText = Label(rect, "", 96, 0, 110, 34, 16, Mint, TextAnchor.MiddleRight);
+            var nameText = Label(rect, type.ToString(), -57, 0, 186, 32, 16, Color.white, TextAnchor.MiddleLeft);
+            var costText = Label(rect, "", 96, 0, 110, 32, 16, Mint, TextAnchor.MiddleRight);
             nameText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            nameText.verticalOverflow = VerticalWrapMode.Overflow;
             costText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            costText.verticalOverflow = VerticalWrapMode.Overflow;
 
             rows[i] = new UpgradeRow
             {
