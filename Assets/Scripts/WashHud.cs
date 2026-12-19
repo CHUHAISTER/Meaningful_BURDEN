@@ -12,13 +12,19 @@ public sealed class WashHud : IDisposable
     private readonly Text deadline;
     private readonly Text pay;
     private readonly Text liveStats;
+    private readonly Text orderPrompt;
+    private readonly RectTransform orderPanel;
+    private readonly Image[] orderRows;
+    private readonly Text[] orderLabels;
+    private WashUpgrades upgrades;
     private readonly ShiftMenu menu;
     private int lastSeconds = -1;
     private int lastPlates = -1;
+    private int lastRemaining = -1;
 
     public event Action<UpgradeType> OnUpgradeClicked;
 
-    public WashHud(Transform parent)
+    public WashHud(Transform parent, int restaurantCount)
     {
         var canvas = new GameObject("Wash HUD", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
         canvas.transform.SetParent(parent, false);
@@ -42,13 +48,13 @@ public sealed class WashHud : IDisposable
         HideReward();
 
         var bar = Panel(canvas.transform, "Scoreboard", 86);
-        count = Label(bar, "Plates", 0, 0.33f, 26);
+        count = Label(bar, "Plates", 0, 0.33f, 22);
         clock = Label(bar, "Timer", 0.33f, 0.67f, 40);
         clock.rectTransform.anchoredPosition = Vector2.up * 12;
         deadline = Label(bar, "Payment countdown", 0.33f, 0.67f, 18);
         deadline.rectTransform.anchoredPosition = Vector2.down * 24;
         deadline.color = new Color32(107, 235, 193, 255);
-        pay = Label(bar, "Earnings", 0.67f, 1, 26);
+        pay = Label(bar, "Earnings", 0.67f, 1, 21);
 
         var statsBar = (RectTransform)Panel(canvas.transform, "Stats bar", 34);
         statsBar.anchoredPosition = new Vector2(0, -86);
@@ -60,6 +66,34 @@ public sealed class WashHud : IDisposable
         liveStats.verticalOverflow = VerticalWrapMode.Overflow;
         liveStats.raycastTarget = false;
         liveStats.text = "Plate: -";
+
+        orderPrompt = Label(screen, "Order prompt", 0.04f, 0.74f, 26);
+        orderPrompt.rectTransform.anchoredPosition = Vector2.down * 35;
+        orderPrompt.fontStyle = FontStyle.Bold;
+
+        orderPanel = (RectTransform)Panel(screen, "Restaurants", 568);
+        orderPanel.anchorMin = orderPanel.anchorMax = new Vector2(1, 0.5f);
+        orderPanel.pivot = new Vector2(1, 0.5f);
+        orderPanel.sizeDelta = new Vector2(220, 568);
+        orderPanel.anchoredPosition = new Vector2(-12, -60);
+        var title = Label(orderPanel, "Order size", 0, 1, 18);
+        title.text = $"RESTAURANTS  /  +{WashRound.BatchSize}";
+        title.fontStyle = FontStyle.Bold;
+        title.rectTransform.anchorMin = Vector2.up;
+        title.rectTransform.sizeDelta = new Vector2(0, 40);
+        title.rectTransform.anchoredPosition = Vector2.down * 20;
+        orderRows = new Image[restaurantCount];
+        orderLabels = new Text[restaurantCount];
+        float step = 520f / restaurantCount;
+        for (int i = 0; i < restaurantCount; i++)
+        {
+            var row = (RectTransform)Panel(orderPanel, $"Restaurant {i + 1}", step - 5);
+            row.sizeDelta = new Vector2(-16, step - 5);
+            row.anchoredPosition = new Vector2(8, -40 - step * i);
+            orderRows[i] = row.GetComponent<Image>();
+            orderLabels[i] = Label(row, "Rate and cost", 0, 1, 16);
+            orderLabels[i].fontStyle = FontStyle.Bold;
+        }
 
         menu = new ShiftMenu(screen);
         menu.OnUpgradeClicked += HandleUpgradeClicked;
@@ -73,18 +107,71 @@ public sealed class WashHud : IDisposable
             clock.text = $"{seconds / 60:00}:{seconds % 60:00}";
             clock.color = seconds <= 10 ? new Color32(255, 140, 108, 255) : Color.white;
         }
-        if (lastPlates == round.Plates)
+        if (lastPlates == round.Plates && lastRemaining == round.RemainingPlates)
             return;
 
         lastPlates = round.Plates;
-        count.text = $"Plates: {round.Plates}";
-        pay.text = $"Earned: {Dollars(round.EarningsInDollars)}";
+        lastRemaining = round.RemainingPlates;
+        count.text = $"Plates left: {lastRemaining}\nWashed: {lastPlates}";
+        pay.text = $"Balance: {Dollars(round.Balance)}\nShift: {Dollars(round.NetEarnings)}";
+        SetStats(round);
+        RefreshOrders(round);
     }
 
-    public void SetStats(WashUpgrades upgrades, decimal regularPrice, decimal goldenPrice, float goldenChance)
+    public void BeginOrders(WashUpgrades current)
     {
-        liveStats.text =
-            $"Plate: {Dollars(regularPrice)}   |   Gold: {Dollars(goldenPrice)} ({goldenChance * 100f:0.#}%)   |   " +
+        upgrades = current;
+        lastPlates = -1;
+        orderPanel.gameObject.SetActive(true);
+    }
+
+    public void ShowOrderPrompt(bool started)
+    {
+        orderPrompt.enabled = true;
+        orderPrompt.text = started ? "Order more plates to keep washing"
+            : "Choose a restaurant to start the shift\nYour first order is free";
+    }
+
+    public void HideOrderPrompt() => orderPrompt.enabled = false;
+
+    private void RefreshOrders(WashRound round)
+    {
+        for (int i = 0; i < orderRows.Length; i++)
+        {
+            int level = i + 1;
+            bool unlocked = level <= upgrades.GetLevel(UpgradeType.Restaurant);
+            bool available = round.CanAfford(level);
+            var label = orderLabels[i];
+            orderRows[i].color = available ? new Color32(107, 235, 193, 255)
+                : unlocked ? new Color32(108, 65, 55, 255) : new Color32(34, 60, 87, 255);
+            label.color = available ? new Color32(15, 32, 53, 255)
+                : unlocked ? new Color32(255, 205, 175, 255) : new Color32(171, 193, 213, 255);
+            string price = !unlocked ? $"Restaurant Lv. {level} required" :
+                !round.Started ? $"Order {WashRound.BatchSize} free" : $"Order {WashRound.BatchSize} for {Dollars(round.OrderCost(level))}";
+            label.text = $"#{level}   {Dollars(upgrades.RestaurantRate(level))} / plate\n{price}";
+        }
+    }
+
+    public bool TryGetRestaurantAt(Vector2 point, out int restaurant)
+    {
+        for (int i = 0; i < orderRows.Length; i++)
+        {
+            if (RectTransformUtility.RectangleContainsScreenPoint(orderRows[i].rectTransform, point))
+            {
+                restaurant = i + 1;
+                return true;
+            }
+        }
+        restaurant = 0;
+        return false;
+    }
+
+    private void SetStats(WashRound round)
+    {
+        string rate = round.RemainingPlates > 0
+            ? $"Plate: {Dollars(round.CurrentRate)}   |   Gold: {Dollars(round.GoldenRate)} ({upgrades.GoldenChance * 100f:0.#}%)"
+            : $"Restaurant level: {upgrades.GetLevel(UpgradeType.Restaurant)}";
+        liveStats.text = rate + "   |   " +
             $"Soap: {upgrades.EraseStrength:0.##}   |   Sponge: {upgrades.BrushRadius:0.##}   |   Time: {upgrades.ShiftDuration:0.#}s";
     }
 
@@ -94,7 +181,12 @@ public sealed class WashHud : IDisposable
         menu.SetDeadline(deadline.text);
     }
 
-    public void ShowSummary(WashRun run, WashRound round) => menu.ShowSummary(run, round);
+    public void ShowSummary(WashRun run, WashRound round)
+    {
+        HideOrderPrompt();
+        orderPanel.gameObject.SetActive(false);
+        menu.ShowSummary(run, round);
+    }
     public void ShowPayment(decimal balance) => menu.ShowPayment(balance);
     public void ShowPayment(decimal balance, WashUpgrades upgrades) => menu.ShowPayment(balance, upgrades);
     public void ShowPayment(decimal balance, WashUpgrades upgrades, decimal regularPrice, decimal goldenPrice, float goldenChance) =>
@@ -108,7 +200,7 @@ public sealed class WashHud : IDisposable
     public void SetReward(decimal amount) => reward.text = "+" + Dollars(amount);
 
     internal static string Dollars(decimal amount) =>
-        "$" + amount.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
+        (amount < 0 ? "-$" : "$") + Math.Abs(amount).ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
 
     private Vector2 CanvasOffset(Vector2 viewportPoint) =>
         Vector2.Scale(viewportPoint - Vector2.one * 0.5f, screen.rect.size);

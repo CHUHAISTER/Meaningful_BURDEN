@@ -1,7 +1,7 @@
 public sealed class WashRun
 {
     public const int ShiftCount = 7;
-    public const decimal Debt = 150m;
+    public const decimal Debt = 55m;
 
     public int CompletedShifts { get; private set; }
     public int DaysLeft => ShiftCount - CompletedShifts;

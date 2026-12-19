@@ -1,51 +1,86 @@
 using System;
+using System.Collections.Generic;
 
 public sealed class WashRound
 {
-    public const int DurationSeconds = 10;
-    public const decimal DefaultDollarsPerPlate = 0.01m;
-    public const decimal DefaultGoldenMultiplier = 100m;
-    public const decimal DefaultDollarsPerGoldenPlate = DefaultDollarsPerPlate * DefaultGoldenMultiplier;
+    public const int BatchSize = 10;
+    private const decimal BaseBatchCost = 0.01m;
+    public const decimal DefaultGoldenMultiplier = 5m;
 
-    private readonly double deadline;
+    private readonly Queue<decimal> batches = new Queue<decimal>();
+    private readonly decimal[] rates;
+    private readonly decimal goldenMultiplier;
+    private readonly double duration;
+    private readonly decimal openingBalance;
+    private double? deadline;
     private bool awaitingPlate;
 
-    public decimal DollarsPerPlate { get; }
-    public decimal DollarsPerGoldenPlate { get; }
-
+    public bool Started => deadline.HasValue;
+    public int RemainingPlates { get; private set; }
     public int RegularPlates { get; private set; }
     public int GoldenPlates { get; private set; }
     public int Plates => RegularPlates + GoldenPlates;
-    public decimal RegularEarnings => RegularPlates * DollarsPerPlate;
-    public decimal GoldenEarnings => GoldenPlates * DollarsPerGoldenPlate;
+    public decimal RegularEarnings { get; private set; }
+    public decimal GoldenEarnings { get; private set; }
     public decimal EarningsInDollars => RegularEarnings + GoldenEarnings;
+    public decimal OrderCosts { get; private set; }
+    public int BatchesOrdered => (RemainingPlates + Plates) / BatchSize;
+    public decimal NetEarnings => EarningsInDollars - OrderCosts;
+    public decimal Balance => openingBalance + NetEarnings;
     public decimal LastPayment { get; private set; }
+    public decimal CurrentRate => batches.Count == 0 ? 0m : batches.Peek();
+    public decimal GoldenRate => Math.Round(CurrentRate * goldenMultiplier, 2, MidpointRounding.AwayFromZero);
 
-    public WashRound(double startTime)
-        : this(startTime, DefaultDollarsPerPlate, DefaultGoldenMultiplier, DurationSeconds)
+    public WashRound(WashUpgrades upgrades, decimal goldenMultiplier, decimal openingBalance)
     {
+        this.openingBalance = openingBalance;
+        duration = upgrades.ShiftDuration;
+        this.goldenMultiplier = Math.Max(1m, goldenMultiplier);
+        rates = new decimal[upgrades.GetLevel(UpgradeType.Restaurant)];
+        for (int i = 0; i < rates.Length; i++)
+            rates[i] = upgrades.RestaurantRate(i + 1);
     }
 
-    public WashRound(double startTime, decimal dollarsPerPlate, decimal goldenMultiplier, double durationSeconds)
-    {
-        DollarsPerPlate = Math.Max(0m, Math.Round(dollarsPerPlate, 2, MidpointRounding.AwayFromZero));
-        decimal multiplier = Math.Max(1m, goldenMultiplier);
-        DollarsPerGoldenPlate = Math.Round(DollarsPerPlate * multiplier, 2, MidpointRounding.AwayFromZero);
-        deadline = startTime + Math.Max(1.0, durationSeconds);
-    }
+    public double Remaining(double now) => deadline.HasValue ? Math.Max(0, deadline.Value - now) : duration;
 
-    public double Remaining(double now) => Math.Max(0, deadline - now);
+    public decimal OrderCost(int restaurant) =>
+        Started ? BaseBatchCost * (1 << (restaurant - 1)) : 0m;
+
+    public bool CanAfford(int restaurant) =>
+        restaurant >= 1 && restaurant <= rates.Length && Balance >= OrderCost(restaurant);
+
+    public bool TryOrder(int restaurant, double now)
+    {
+        if (!CanAfford(restaurant) || Remaining(now) <= 0)
+            return false;
+
+        OrderCosts += OrderCost(restaurant);
+        deadline ??= now + duration;
+        batches.Enqueue(rates[restaurant - 1]);
+        RemainingPlates += BatchSize;
+        return true;
+    }
 
     public bool TryCompletePlate(double now, bool golden)
     {
-        if (awaitingPlate || now >= deadline)
+        if (awaitingPlate || RemainingPlates == 0 || Remaining(now) <= 0)
             return false;
 
+        LastPayment = golden ? GoldenRate : CurrentRate;
         if (golden)
+        {
             GoldenPlates++;
+            GoldenEarnings += LastPayment;
+        }
         else
+        {
             RegularPlates++;
-        LastPayment = golden ? DollarsPerGoldenPlate : DollarsPerPlate;
+            RegularEarnings += LastPayment;
+        }
+
+        RemainingPlates--;
+        if (RemainingPlates % BatchSize == 0)
+            batches.Dequeue();
         awaitingPlate = true;
         return true;
     }

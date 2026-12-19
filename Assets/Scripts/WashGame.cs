@@ -10,7 +10,7 @@ public sealed class WashGame : MonoBehaviour
     [SerializeField] private Transform plate;
     [SerializeField] private Camera gameCamera;
     [SerializeField, Min(0.1f)] private float swapDuration = 0.7f;
-    [SerializeField, Min(1f)] private float goldenPlateMultiplier = 100f;
+    [SerializeField, Min(1f)] private float goldenPlateMultiplier = (float)WashRound.DefaultGoldenMultiplier;
 
     [Header("Upgrades")]
     [SerializeField] private UpgradeConfig[] upgradeConfigs = WashUpgrades.CreateDefaultConfigs();
@@ -22,6 +22,7 @@ public sealed class WashGame : MonoBehaviour
     private Vector3 overlayHome;
     private Vector3 plateScale;
     private SpriteRenderer plateRenderer;
+    private Renderer foamRenderer;
     private Color plateColor;
     private double? rewardStart;
     private const float PulseDuration = 0.5f;
@@ -45,12 +46,13 @@ public sealed class WashGame : MonoBehaviour
         overlayHome = scrubber.transform.position;
         plateScale = plate.localScale;
         plateRenderer = plate.GetComponent<SpriteRenderer>();
+        foamRenderer = scrubber.GetComponent<Renderer>();
         regularColor = plateRenderer.color;
 
         upgrades = new WashUpgrades(upgradeConfigs);
         scrubber.SetBrushStats(upgrades.BrushRadius, upgrades.EraseStrength);
 
-        hud = new WashHud(transform);
+        hud = new WashHud(transform, upgrades.GetMaxLevel(UpgradeType.Restaurant));
         scrubber.OnProgressChanged += RevealPlate;
         scrubber.OnPlateCleaned += CompletePlate;
         BeginRound();
@@ -68,18 +70,36 @@ public sealed class WashGame : MonoBehaviour
 
     private void BeginRound()
     {
-        double duration = upgrades.ShiftDuration;
-        round = new WashRound(Time.timeAsDouble, CurrentRegularPrice, GoldenMultiplier, duration);
+        round = new WashRound(upgrades, GoldenMultiplier, run.Balance);
         phase = Phase.Shift;
         hud.SetDaysUntilPayment(run.DaysLeft);
-        hud.SetStats(upgrades, CurrentRegularPrice, CurrentGoldenPrice, CurrentGoldenChance);
         hud.HideMenu();
+        hud.BeginOrders(upgrades);
+        HidePlate();
+        hud.Show(round, (int)Math.Ceiling(upgrades.ShiftDuration));
+    }
+
+    private void HidePlate()
+    {
+        swapping = false;
+        scrubber.enabled = false;
+        plateRenderer.enabled = foamRenderer.enabled = false;
+        hud.ShowOrderPrompt(round.Started);
+    }
+
+    private void Order(int restaurant, double now)
+    {
+        bool needsPlate = round.RemainingPlates == 0 && !swapping;
+        if (!round.TryOrder(restaurant, now) || !needsPlate)
+            return;
+
+        plateRenderer.enabled = foamRenderer.enabled = true;
+        hud.HideOrderPrompt();
         PreparePlate();
         scrubber.enabled = false;
         swapping = incoming = true;
-        swapStart = Time.timeAsDouble - PulseDuration - swapDuration * 0.5;
+        swapStart = now - PulseDuration - swapDuration * 0.5;
         AnimateSwap(PulseDuration + swapDuration * 0.5f);
-        hud.Show(round, (int)Math.Ceiling(duration));
     }
 
     private void Update()
@@ -121,10 +141,15 @@ public sealed class WashGame : MonoBehaviour
 
         double now = Time.timeAsDouble;
         int seconds = (int)Math.Ceiling(round.Remaining(now));
+        var input = Pointer.current;
+        if (seconds > 0 && input != null && input.press.wasPressedThisFrame &&
+            hud.TryGetRestaurantAt(input.position.ReadValue(), out int restaurant))
+            Order(restaurant, now);
+
         hud.Show(round, seconds);
         if (seconds == 0)
         {
-            run.FinishShift(round.EarningsInDollars);
+            run.FinishShift(round.NetEarnings);
             phase = run.Finished ? Phase.Final : Phase.Summary;
             hud.SetDaysUntilPayment(run.DaysLeft);
             hud.ShowSummary(run, round);
@@ -168,7 +193,6 @@ public sealed class WashGame : MonoBehaviour
         decimal ignored = cost;
         upgrades.TryBuy(type, ref ignored);
         hud.RefreshUpgrades(run.Balance, upgrades, CurrentRegularPrice, CurrentGoldenPrice, CurrentGoldenChance);
-        hud.SetStats(upgrades, CurrentRegularPrice, CurrentGoldenPrice, CurrentGoldenChance);
         scrubber.SetBrushStats(upgrades.BrushRadius, upgrades.EraseStrength);
     }
 
@@ -225,9 +249,14 @@ public sealed class WashGame : MonoBehaviour
         if (!incoming)
         {
             hud.SetReward(round.LastPayment);
+            rewardStart = Time.timeAsDouble;
+            if (round.RemainingPlates == 0)
+            {
+                HidePlate();
+                return;
+            }
             PreparePlate();
             incoming = true;
-            rewardStart = Time.timeAsDouble;
         }
 
         float entry = Mathf.Clamp01((swapDuration - elapsed) / half);

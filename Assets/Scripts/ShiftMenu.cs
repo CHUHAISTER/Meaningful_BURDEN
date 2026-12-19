@@ -14,7 +14,7 @@ public sealed class ShiftMenu
 
     private readonly RectTransform root, summary, payment, action;
     private readonly Text heading, actionText, balance, stats, deadline;
-    private readonly (Text Count, Text Price, Text Amount) regular, gold, total;
+    private readonly (Text Count, Text Price, Text Amount) regular, gold, orders, total;
     private readonly UpgradeRow[] upgradeRows;
     private readonly Canvas canvas;
     private readonly Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -41,12 +41,13 @@ public sealed class ShiftMenu
         heading = Title(root, "Shift", 0, 253, 800, 42, Color.white);
         deadline = Title(root, "Payment countdown", 0, 310, 800, 22, Mint);
         summary = Box(root, "Breakdown", 0, 12, 780, 344, new Color32(27, 52, 80, 255));
-        Row(125, "TYPE", "WASHED", "EACH", "SUBTOTAL", Muted, 18);
-        regular = Row(53, "Regular", "", Dollars(WashRound.DefaultDollarsPerPlate), "", Color.white, 26);
-        gold = Row(-15, "Golden", "", Dollars(WashRound.DefaultDollarsPerGoldenPlate), "",
+        Row(132, "TYPE", "COUNT", "AVERAGE", "SUBTOTAL", Muted, 18);
+        regular = Row(78, "Regular", "", "", "", Color.white, 25);
+        gold = Row(24, "Golden", "", "", "",
             new Color32(255, 209, 86, 255), 26);
-        Box(summary, "Divider", 0, -61, 710, 2, Muted);
-        total = Row(-112, "Total", "", "", "", Mint, 30);
+        orders = Row(-30, "Batches", "", "", "", Muted, 24);
+        Box(summary, "Divider", 0, -69, 710, 2, Muted);
+        total = Row(-115, "Net", "", "", "", Mint, 28);
 
         payment = Box(root, "Payment", 0, 0, 780, 450, Ink);
         balance = Title(payment, "Balance", 0, 180, 780, 32, Mint);
@@ -93,9 +94,10 @@ public sealed class ShiftMenu
     {
         heading.fontSize = run.Finished ? 32 : 42;
         heading.text = $"Shift {run.CompletedShifts} complete";
-        SetRow(regular, round.RegularPlates, round.DollarsPerPlate, round.RegularEarnings);
-        SetRow(gold, round.GoldenPlates, round.DollarsPerGoldenPlate, round.GoldenEarnings);
-        SetRow(total, round.Plates, null, round.EarningsInDollars);
+        SetRow(regular, round.RegularPlates, round.RegularEarnings);
+        SetRow(gold, round.GoldenPlates, round.GoldenEarnings);
+        SetRow(orders, round.BatchesOrdered, -round.OrderCosts, false);
+        SetRow(total, round.Plates, round.NetEarnings, false);
         Show(true);
         if (run.Finished)
         {
@@ -140,7 +142,7 @@ public sealed class ShiftMenu
     {
         balance.text = "Available balance   " + Dollars(amount);
         stats.text =
-            $"Plate: {Dollars(regularPrice)}   |   Gold: {Dollars(goldenPrice)} ({goldenChance * 100f:0.#}%)   |   " +
+            $"Best rate: {Dollars(regularPrice)}   |   Gold: {Dollars(goldenPrice)} ({goldenChance * 100f:0.#}%)   |   " +
             $"Soap: {upgrades.EraseStrength:0.##}   |   Sponge: {upgrades.BrushRadius:0.##}   |   Time: {upgrades.ShiftDuration:0.#}s";
 
         for (int i = 0; i < upgradeRows.Length; i++)
@@ -261,10 +263,10 @@ public sealed class ShiftMenu
         return (quantity, each, subtotal);
     }
 
-    private static void SetRow((Text Count, Text Price, Text Amount) row, int count, decimal? price, decimal amount)
+    private static void SetRow((Text Count, Text Price, Text Amount) row, int count, decimal amount, bool average = true)
     {
         row.Count.text = count.ToString();
-        row.Price.text = price.HasValue ? Dollars(price.Value) : "";
+        row.Price.text = average && count > 0 ? Dollars(amount / count) : "";
         row.Amount.text = Dollars(amount);
     }
 

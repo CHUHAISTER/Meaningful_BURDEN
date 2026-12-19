@@ -19,6 +19,7 @@ public class UpgradeConfig
     [Min(1f)] public float costMultiplier = 1.2f;
     [Min(1)] public int maxLevel = 10;
     public float baseValue;
+    [Tooltip("Restaurant uses a payout multiplier. Other upgrades add this amount per level.")]
     public float valuePerLevel;
 }
 
@@ -42,11 +43,11 @@ public sealed class WashUpgrades
     {
         return new[]
         {
-            new UpgradeConfig { type = UpgradeType.Restaurant, label = "Restaurant", baseCost = 1f, costMultiplier = 1.40f, maxLevel = 10, baseValue = 0.01f, valuePerLevel = 0.02f },
-            new UpgradeConfig { type = UpgradeType.Soap, label = "Soap", baseCost = 5f, costMultiplier = 1.24f, maxLevel = 10, baseValue = 0.25f, valuePerLevel = 0.08f },
-            new UpgradeConfig { type = UpgradeType.Sponge, label = "Sponge", baseCost = 15f, costMultiplier = 1.18f, maxLevel = 10, baseValue = 0.12f, valuePerLevel = 0.025f },
-            new UpgradeConfig { type = UpgradeType.Timer, label = "Timer", baseCost = 50f, costMultiplier = 1.12f, maxLevel = 10, baseValue = 30f, valuePerLevel = 3f },
-            new UpgradeConfig { type = UpgradeType.GoldenPlate, label = "Golden Plate", baseCost = 150f, costMultiplier = 1.196f, maxLevel = 10, baseValue = 0.01f, valuePerLevel = 0.02f }
+            new UpgradeConfig { type = UpgradeType.Restaurant, label = "Restaurant", baseCost = 3.5f, costMultiplier = 1.7f, maxLevel = 10, baseValue = 0.5f, valuePerLevel = 1.4f },
+            new UpgradeConfig { type = UpgradeType.Soap, label = "Soap", baseCost = 1.75f, costMultiplier = 1.5f, maxLevel = 10, baseValue = 0.25f, valuePerLevel = 0.08f },
+            new UpgradeConfig { type = UpgradeType.Sponge, label = "Sponge", baseCost = 1.75f, costMultiplier = 1.5f, maxLevel = 10, baseValue = 0.12f, valuePerLevel = 0.025f },
+            new UpgradeConfig { type = UpgradeType.Timer, label = "Timer", baseCost = 2.25f, costMultiplier = 1.5f, maxLevel = 10, baseValue = 30f, valuePerLevel = 3f },
+            new UpgradeConfig { type = UpgradeType.GoldenPlate, label = "Golden Plate", baseCost = 2f, costMultiplier = 1.6f, maxLevel = 10, baseValue = 0.01f, valuePerLevel = 0.02f }
         };
     }
 
@@ -74,6 +75,8 @@ public sealed class WashUpgrades
 
     public float GetValue(UpgradeType type)
     {
+        if (type == UpgradeType.Restaurant)
+            return (float)RegularPlatePrice;
         UpgradeConfig config = _configs[(int)type];
         return config.baseValue + (GetLevel(type) - 1) * config.valuePerLevel;
     }
@@ -81,10 +84,7 @@ public sealed class WashUpgrades
     public decimal GetCost(UpgradeType type)
     {
         UpgradeConfig config = _configs[(int)type];
-        int level = GetLevel(type);
-        float multiplier = Mathf.Max(1f, config.costMultiplier);
-        float rawCost = Mathf.Max(0f, config.baseCost) * Mathf.Pow(multiplier, level - 1);
-        return Math.Round((decimal)rawCost, 2, MidpointRounding.AwayFromZero);
+        return PriceAtLevel(config.baseCost, config.costMultiplier, GetLevel(type));
     }
 
     public bool TryBuy(UpgradeType type, ref decimal balance)
@@ -113,7 +113,22 @@ public sealed class WashUpgrades
         }
     }
 
-    public decimal RegularPlatePrice => Math.Max(0m, Math.Round((decimal)GetValue(UpgradeType.Restaurant), 2, MidpointRounding.AwayFromZero));
+    public decimal RegularPlatePrice => RestaurantRate(GetLevel(UpgradeType.Restaurant));
+
+    public decimal RestaurantRate(int level)
+    {
+        var restaurant = _configs[(int)UpgradeType.Restaurant];
+        return PriceAtLevel(restaurant.baseValue, restaurant.valuePerLevel, level);
+    }
+
+    private static decimal PriceAtLevel(float startingPrice, float multiplier, int level)
+    {
+        decimal rate = (decimal)Mathf.Max(0f, startingPrice);
+        decimal growth = (decimal)Mathf.Max(1f, multiplier);
+        for (int i = 1; i < level; i++)
+            rate *= growth;
+        return Math.Round(rate, 2, MidpointRounding.AwayFromZero);
+    }
     public float EraseStrength => Mathf.Clamp(GetValue(UpgradeType.Soap), 0.01f, 5f);
     public float BrushRadius => Mathf.Clamp(GetValue(UpgradeType.Sponge), 0.03f, 0.8f);
     public float ShiftDuration => Mathf.Max(1f, GetValue(UpgradeType.Timer));
