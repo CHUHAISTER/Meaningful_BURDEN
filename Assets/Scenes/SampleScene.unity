@@ -247,7 +247,7 @@ MonoBehaviour:
     baseCost: 1
     costMultiplier: 1.4
     maxLevel: 10
-    baseValue: 10.01
+    baseValue: 0.01
     valuePerLevel: 0.02
   - type: 1
     label: Soap
@@ -275,7 +275,7 @@ MonoBehaviour:
     baseCost: 150
     costMultiplier: 1.196
     maxLevel: 10
-    baseValue: 0.5
+    baseValue: 0.01
     valuePerLevel: 0.02
 --- !u!1 &450749854 stripped
 GameObject:
