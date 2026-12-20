@@ -25,6 +25,9 @@ public class UpgradeConfig
 
 public sealed class WashUpgrades
 {
+    public const decimal GrowthPerPurchase = 1.17m;
+    private decimal priceScale;
+    public bool HasUpgradesLeft { get; private set; }
     private readonly UpgradeConfig[] _configs;
     private readonly int[] _levels;
 
@@ -43,11 +46,11 @@ public sealed class WashUpgrades
     {
         return new[]
         {
-            new UpgradeConfig { type = UpgradeType.Restaurant, label = "Restaurant", baseCost = 3.5f, costMultiplier = 1.7f, maxLevel = 10, baseValue = 0.5f, valuePerLevel = 1.4f },
-            new UpgradeConfig { type = UpgradeType.Soap, label = "Soap", baseCost = 1.75f, costMultiplier = 1.5f, maxLevel = 10, baseValue = 0.25f, valuePerLevel = 0.08f },
-            new UpgradeConfig { type = UpgradeType.Sponge, label = "Sponge", baseCost = 1.75f, costMultiplier = 1.5f, maxLevel = 10, baseValue = 0.12f, valuePerLevel = 0.025f },
-            new UpgradeConfig { type = UpgradeType.Timer, label = "Timer", baseCost = 2.25f, costMultiplier = 1.5f, maxLevel = 10, baseValue = 30f, valuePerLevel = 3f },
-            new UpgradeConfig { type = UpgradeType.GoldenPlate, label = "Golden Plate", baseCost = 2f, costMultiplier = 1.6f, maxLevel = 10, baseValue = 0.01f, valuePerLevel = 0.02f }
+            new UpgradeConfig { type = UpgradeType.Restaurant, label = "Restaurant", baseCost = 2f, costMultiplier = 1.7f, maxLevel = 10, baseValue = 0.5f, valuePerLevel = 1.4f },
+            new UpgradeConfig { type = UpgradeType.Soap, label = "Soap", baseCost = 1f, costMultiplier = 1.5f, maxLevel = 10, baseValue = 0.25f, valuePerLevel = 0.08f },
+            new UpgradeConfig { type = UpgradeType.Sponge, label = "Sponge", baseCost = 1f, costMultiplier = 1.5f, maxLevel = 10, baseValue = 0.12f, valuePerLevel = 0.025f },
+            new UpgradeConfig { type = UpgradeType.Timer, label = "Timer", baseCost = 1.25f, costMultiplier = 1.5f, maxLevel = 10, baseValue = 30f, valuePerLevel = 3f },
+            new UpgradeConfig { type = UpgradeType.GoldenPlate, label = "Golden Plate", baseCost = 1.25f, costMultiplier = 1.6f, maxLevel = 10, baseValue = 0.01f, valuePerLevel = 0.02f }
         };
     }
 
@@ -59,9 +62,24 @@ public sealed class WashUpgrades
             _configs[i] = table[i];
             _levels[i] = Mathf.Clamp(_levels[i], 1, Mathf.Max(1, _configs[i].maxLevel));
         }
+        RefreshProgress();
     }
 
     public int GetLevel(UpgradeType type) => _levels[(int)type];
+
+    private void RefreshProgress()
+    {
+        int purchased = 0, available = 0;
+        for (int i = 0; i < _levels.Length; i++)
+        {
+            purchased += _levels[i] - 1;
+            available += _configs[i].maxLevel - 1;
+        }
+        HasUpgradesLeft = purchased < available;
+        priceScale = 1m;
+        for (int i = 0; i < purchased; i++)
+            priceScale *= GrowthPerPurchase;
+    }
 
     public int GetMaxLevel(UpgradeType type) => Mathf.Max(1, _configs[(int)type].maxLevel);
 
@@ -102,6 +120,7 @@ public sealed class WashUpgrades
 
         balance -= cost;
         _levels[(int)type]++;
+        RefreshProgress();
         return true;
     }
 
@@ -111,6 +130,7 @@ public sealed class WashUpgrades
         {
             _levels[i] = 1;
         }
+        RefreshProgress();
     }
 
     public decimal RegularPlatePrice => RestaurantRate(GetLevel(UpgradeType.Restaurant));
@@ -121,9 +141,11 @@ public sealed class WashUpgrades
         return PriceAtLevel(restaurant.baseValue, restaurant.valuePerLevel, level);
     }
 
-    private static decimal PriceAtLevel(float startingPrice, float multiplier, int level)
+    public decimal BatchPrice(int restaurant) => PriceAtLevel(0.01f, 2f, restaurant);
+
+    private decimal PriceAtLevel(float startingPrice, float multiplier, int level)
     {
-        decimal rate = (decimal)Mathf.Max(0f, startingPrice);
+        decimal rate = priceScale * (decimal)Mathf.Max(0f, startingPrice);
         decimal growth = (decimal)Mathf.Max(1f, multiplier);
         for (int i = 1; i < level; i++)
             rate *= growth;

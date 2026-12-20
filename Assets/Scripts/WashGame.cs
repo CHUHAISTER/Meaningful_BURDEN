@@ -25,13 +25,14 @@ public sealed class WashGame : MonoBehaviour
     private Renderer foamRenderer;
     private Color plateColor;
     private double? rewardStart;
+    private const double RewardDuration = 0.45;
     private const float PulseDuration = 0.5f;
     private double swapStart;
     private bool swapping;
     private bool incoming;
     private enum Phase { Shift, Summary, Payment, Final }
     private Phase phase;
-    private WashRun run = new WashRun();
+    private WashRun run;
     private bool golden;
     private Color regularColor;
 
@@ -50,6 +51,7 @@ public sealed class WashGame : MonoBehaviour
         regularColor = plateRenderer.color;
 
         upgrades = new WashUpgrades(upgradeConfigs);
+        run = new WashRun(upgrades);
         scrubber.SetBrushStats(upgrades.BrushRadius, upgrades.EraseStrength);
 
         hud = new WashHud(transform, upgrades.GetMaxLevel(UpgradeType.Restaurant));
@@ -70,9 +72,12 @@ public sealed class WashGame : MonoBehaviour
 
     private void BeginRound()
     {
+        if (!run.TryStartShift())
+            return;
+
         round = new WashRound(upgrades, GoldenMultiplier, run.Balance);
         phase = Phase.Shift;
-        hud.SetDaysUntilPayment(run.DaysLeft);
+        hud.ShowDeadline(run);
         hud.HideMenu();
         hud.BeginOrders(upgrades);
         HidePlate();
@@ -110,10 +115,27 @@ public sealed class WashGame : MonoBehaviour
             bool pointerDown = pointer != null && pointer.press.wasPressedThisFrame;
             Vector2 point = pointerDown ? pointer.position.ReadValue() : Vector2.zero;
 
-            if (phase == Phase.Payment && pointerDown && hud.TryGetUpgradeAt(point, out UpgradeType upgrade))
+            if (phase == Phase.Payment && pointerDown)
             {
-                HandleUpgradeClicked(upgrade);
-                return;
+                if (hud.PaymentContains(point))
+                {
+                    if (run.TryPayDebt())
+                    {
+                        if (run.Won)
+                        {
+                            phase = Phase.Final;
+                            hud.ShowSummary(run, round);
+                        }
+                        else
+                            ShowPayment();
+                    }
+                    return;
+                }
+                if (hud.TryGetUpgradeAt(point, out UpgradeType upgrade))
+                {
+                    HandleUpgradeClicked(upgrade);
+                    return;
+                }
             }
 
             bool actionClicked = pointerDown && hud.ActionContains(point);
@@ -122,16 +144,15 @@ public sealed class WashGame : MonoBehaviour
 
             if (phase == Phase.Summary)
             {
-                phase = Phase.Payment;
-                hud.ShowPayment(run.Balance, upgrades, CurrentRegularPrice, CurrentGoldenPrice, CurrentGoldenChance);
+                ShowPayment();
             }
             else
             {
                 if (phase == Phase.Final)
                 {
-                    run = new WashRun();
                     upgrades.ApplyConfigs(upgradeConfigs);
                     upgrades.Reset();
+                    run = new WashRun(upgrades);
                     scrubber.SetBrushStats(upgrades.BrushRadius, upgrades.EraseStrength);
                 }
                 BeginRound();
@@ -151,7 +172,6 @@ public sealed class WashGame : MonoBehaviour
         {
             run.FinishShift(round.NetEarnings);
             phase = run.Finished ? Phase.Final : Phase.Summary;
-            hud.SetDaysUntilPayment(run.DaysLeft);
             hud.ShowSummary(run, round);
             swapping = false;
             scrubber.enabled = false;
@@ -167,7 +187,7 @@ public sealed class WashGame : MonoBehaviour
 
         if (rewardStart.HasValue)
         {
-            float progress = (float)((now - rewardStart.Value) / 0.85);
+            float progress = (float)((now - rewardStart.Value) / RewardDuration);
             if (progress < 1f)
                 hud.AnimateReward(progress, gameCamera.WorldToViewportPoint(plateHome));
             else
@@ -178,21 +198,18 @@ public sealed class WashGame : MonoBehaviour
         }
     }
 
+    private void ShowPayment()
+    {
+        phase = Phase.Payment;
+        hud.ShowPayment(run, upgrades, CurrentGoldenPrice);
+    }
+
     private void HandleUpgradeClicked(UpgradeType type)
     {
-        if (phase != Phase.Payment || upgrades.IsMaxed(type))
+        if (phase != Phase.Payment || !run.TryBuyUpgrade(type))
             return;
 
-        decimal cost = upgrades.GetCost(type);
-        if (run.Balance < cost)
-            return;
-
-        if (!run.TrySpend(cost))
-            return;
-
-        decimal ignored = cost;
-        upgrades.TryBuy(type, ref ignored);
-        hud.RefreshUpgrades(run.Balance, upgrades, CurrentRegularPrice, CurrentGoldenPrice, CurrentGoldenChance);
+        ShowPayment();
         scrubber.SetBrushStats(upgrades.BrushRadius, upgrades.EraseStrength);
     }
 
@@ -205,6 +222,9 @@ public sealed class WashGame : MonoBehaviour
         swapping = true;
         incoming = false;
         swapStart = Time.timeAsDouble;
+        rewardStart = swapStart;
+        hud.SetReward(round.LastPayment);
+        hud.AnimateReward(0f, gameCamera.WorldToViewportPoint(plateHome));
     }
 
     private void PreparePlate()
@@ -248,8 +268,6 @@ public sealed class WashGame : MonoBehaviour
         // Reuse the same plate and texture once both layers are outside the view.
         if (!incoming)
         {
-            hud.SetReward(round.LastPayment);
-            rewardStart = Time.timeAsDouble;
             if (round.RemainingPlates == 0)
             {
                 HidePlate();

@@ -4,11 +4,11 @@ using System.Collections.Generic;
 public sealed class WashRound
 {
     public const int BatchSize = 10;
-    private const decimal BaseBatchCost = 0.01m;
     public const decimal DefaultGoldenMultiplier = 5m;
 
     private readonly Queue<decimal> batches = new Queue<decimal>();
     private readonly decimal[] rates;
+    private readonly decimal[] batchPrices;
     private readonly decimal goldenMultiplier;
     private readonly double duration;
     private readonly decimal openingBalance;
@@ -37,14 +37,18 @@ public sealed class WashRound
         duration = upgrades.ShiftDuration;
         this.goldenMultiplier = Math.Max(1m, goldenMultiplier);
         rates = new decimal[upgrades.GetLevel(UpgradeType.Restaurant)];
+        batchPrices = new decimal[rates.Length];
         for (int i = 0; i < rates.Length; i++)
+        {
             rates[i] = upgrades.RestaurantRate(i + 1);
+            batchPrices[i] = upgrades.BatchPrice(i + 1);
+        }
     }
 
     public double Remaining(double now) => deadline.HasValue ? Math.Max(0, deadline.Value - now) : duration;
 
     public decimal OrderCost(int restaurant) =>
-        Started ? BaseBatchCost * (1 << (restaurant - 1)) : 0m;
+        Started ? batchPrices[restaurant - 1] : 0m;
 
     public bool CanAfford(int restaurant) =>
         restaurant >= 1 && restaurant <= rates.Length && Balance >= OrderCost(restaurant);

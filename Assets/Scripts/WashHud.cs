@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -51,7 +52,8 @@ public sealed class WashHud : IDisposable
         count = Label(bar, "Plates", 0, 0.33f, 22);
         clock = Label(bar, "Timer", 0.33f, 0.67f, 40);
         clock.rectTransform.anchoredPosition = Vector2.up * 12;
-        deadline = Label(bar, "Payment countdown", 0.33f, 0.67f, 18);
+        deadline = Label(bar, "Payment deadline", 0.33f, 0.67f, 17);
+        deadline.rectTransform.sizeDelta = new Vector2(0, -60);
         deadline.rectTransform.anchoredPosition = Vector2.down * 24;
         deadline.color = new Color32(107, 235, 193, 255);
         pay = Label(bar, "Earnings", 0.67f, 1, 21);
@@ -62,8 +64,6 @@ public sealed class WashHud : IDisposable
         liveStats = Label(statsBar, "Stats", 0, 1, 17);
         liveStats.color = Color.white;
         liveStats.fontStyle = FontStyle.Bold;
-        liveStats.horizontalOverflow = HorizontalWrapMode.Overflow;
-        liveStats.verticalOverflow = VerticalWrapMode.Overflow;
         liveStats.raycastTarget = false;
         liveStats.text = "Plate: -";
 
@@ -175,10 +175,9 @@ public sealed class WashHud : IDisposable
             $"Soap: {upgrades.EraseStrength:0.##}   |   Sponge: {upgrades.BrushRadius:0.##}   |   Time: {upgrades.ShiftDuration:0.#}s";
     }
 
-    public void SetDaysUntilPayment(int days)
+    public void ShowDeadline(WashRun run)
     {
-        deadline.text = days == 1 ? "1 day until payment" : $"{days} days until payment";
-        menu.SetDeadline(deadline.text);
+        deadline.text = $"Day {run.CompletedShifts + 1}   |   Debt {Dollars(run.Outstanding)}   |   Due day {run.DueDay}";
     }
 
     public void ShowSummary(WashRun run, WashRound round)
@@ -187,20 +186,17 @@ public sealed class WashHud : IDisposable
         orderPanel.gameObject.SetActive(false);
         menu.ShowSummary(run, round);
     }
-    public void ShowPayment(decimal balance) => menu.ShowPayment(balance);
-    public void ShowPayment(decimal balance, WashUpgrades upgrades) => menu.ShowPayment(balance, upgrades);
-    public void ShowPayment(decimal balance, WashUpgrades upgrades, decimal regularPrice, decimal goldenPrice, float goldenChance) =>
-        menu.ShowPayment(balance, upgrades, regularPrice, goldenPrice, goldenChance);
-    public void RefreshUpgrades(decimal balance, WashUpgrades upgrades) => menu.RefreshUpgrades(balance, upgrades);
-    public void RefreshUpgrades(decimal balance, WashUpgrades upgrades, decimal regularPrice, decimal goldenPrice, float goldenChance) =>
-        menu.RefreshUpgrades(balance, upgrades, regularPrice, goldenPrice, goldenChance);
+
+    public void ShowPayment(WashRun run, WashUpgrades upgrades, decimal goldenPrice) =>
+        menu.ShowPayment(run, upgrades, goldenPrice);
+    public bool PaymentContains(Vector2 position) => menu.PaymentContains(position);
     public bool ActionContains(Vector2 position) => menu.ActionContains(position);
     public bool TryGetUpgradeAt(Vector2 position, out UpgradeType upgrade) => menu.TryGetUpgradeAt(position, out upgrade);
     public void HideMenu() => menu.Hide();
     public void SetReward(decimal amount) => reward.text = "+" + Dollars(amount);
 
     internal static string Dollars(decimal amount) =>
-        (amount < 0 ? "-$" : "$") + Math.Abs(amount).ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
+        (amount < 0 ? "-$" : "$") + Math.Abs(amount).ToString("N2", CultureInfo.InvariantCulture);
 
     private Vector2 CanvasOffset(Vector2 viewportPoint) =>
         Vector2.Scale(viewportPoint - Vector2.one * 0.5f, screen.rect.size);
@@ -272,6 +268,9 @@ public sealed class WashHud : IDisposable
         var text = new GameObject(name, typeof(Text)).GetComponent<Text>();
         text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         text.fontSize = size;
+        text.resizeTextForBestFit = true;
+        text.resizeTextMinSize = 12;
+        text.resizeTextMaxSize = size;
         text.alignment = TextAnchor.MiddleCenter;
         text.color = Color.white;
         var rect = text.rectTransform;
