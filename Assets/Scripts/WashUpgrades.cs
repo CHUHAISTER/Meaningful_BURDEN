@@ -23,7 +23,7 @@ public class UpgradeConfig
 
 public sealed class WashUpgrades
 {
-    private static readonly decimal[] RestaurantRates = { 0.50m, 1m, 1.175m, 3m, 5m, 10m, 25m, 60m, 100m, 300m };
+    private static readonly decimal[] RestaurantRates = { 0.50m, 1m, 1.75m, 3m, 5m, 10m, 25m, 60m, 100m, 300m };
 
     private static decimal[] Costs(UpgradeType type) => Prices[(int)type];
 
