@@ -7,7 +7,9 @@ public enum UpgradeType
     Soap,
     Sponge,
     Timer,
-    GoldenPlate
+    GoldenPlate,
+    AutoOrder,
+    AutoWash
 }
 
 [Serializable]
@@ -15,19 +17,29 @@ public class UpgradeConfig
 {
     public UpgradeType type;
     public string label;
-    [Min(0f)] public float baseCost = 10f;
-    [Min(1f)] public float costMultiplier = 1.2f;
-    [Min(1)] public int maxLevel = 10;
     public float baseValue;
-    [Tooltip("Restaurant uses a payout multiplier. Other upgrades add this amount per level.")]
     public float valuePerLevel;
 }
 
 public sealed class WashUpgrades
 {
-    public const decimal GrowthPerPurchase = 1.17m;
-    private decimal priceScale;
-    public bool HasUpgradesLeft { get; private set; }
+    private static readonly decimal[] RestaurantRates = { 0.50m, 1m, 1.175m, 3m, 5m, 10m, 25m, 60m, 100m, 300m };
+
+    private static decimal[] Costs(UpgradeType type) => Prices[(int)type];
+
+    private static readonly decimal[][] Prices =
+    {
+        new decimal[] { 3, 7, 15, 40, 80, 175, 300, 1000, 5000 }, // Restaurant
+        new decimal[] { 5, 10, 30, 50 }, // Soap
+        new decimal[] { 2, 5, 10, 30, 75, 150, 350, 800, 1500 }, // Sponge
+        new decimal[] { 50, 75, 100, 200, 350, 700, 1500, 3000, 5000, 10000 }, // Timer
+        new decimal[] { 150, 750, 1500, 3500, 8000, 15000, 40000, 75000, 150000, 500000 }, // Golden plate
+        new decimal[] { 3000 }, // Auto order
+        new decimal[] { 50000 } // Auto wash
+    };
+
+    public bool AutoOrder => IsMaxed(UpgradeType.AutoOrder);
+    public bool AutoWash => IsMaxed(UpgradeType.AutoWash);
     private readonly UpgradeConfig[] _configs;
     private readonly int[] _levels;
 
@@ -46,11 +58,13 @@ public sealed class WashUpgrades
     {
         return new[]
         {
-            new UpgradeConfig { type = UpgradeType.Restaurant, label = "Restaurant", baseCost = 2f, costMultiplier = 1.7f, maxLevel = 10, baseValue = 0.5f, valuePerLevel = 1.4f },
-            new UpgradeConfig { type = UpgradeType.Soap, label = "Soap", baseCost = 1f, costMultiplier = 1.5f, maxLevel = 10, baseValue = 0.25f, valuePerLevel = 0.08f },
-            new UpgradeConfig { type = UpgradeType.Sponge, label = "Sponge", baseCost = 1f, costMultiplier = 1.5f, maxLevel = 10, baseValue = 0.12f, valuePerLevel = 0.025f },
-            new UpgradeConfig { type = UpgradeType.Timer, label = "Timer", baseCost = 1.25f, costMultiplier = 1.5f, maxLevel = 10, baseValue = 30f, valuePerLevel = 3f },
-            new UpgradeConfig { type = UpgradeType.GoldenPlate, label = "Golden Plate", baseCost = 1.25f, costMultiplier = 1.6f, maxLevel = 10, baseValue = 0.01f, valuePerLevel = 0.02f }
+            new UpgradeConfig { type = UpgradeType.Restaurant, label = "Restaurant" },
+            new UpgradeConfig { type = UpgradeType.Soap, label = "Soap", baseValue = 0.25f, valuePerLevel = 0.08f },
+            new UpgradeConfig { type = UpgradeType.Sponge, label = "Sponge", baseValue = 0.12f, valuePerLevel = 0.025f },
+            new UpgradeConfig { type = UpgradeType.Timer, label = "Timer", baseValue = 30f, valuePerLevel = 3f },
+            new UpgradeConfig { type = UpgradeType.GoldenPlate, label = "Golden Plate", baseValue = 0.01f, valuePerLevel = 0.02f },
+            new UpgradeConfig { type = UpgradeType.AutoOrder, label = "Auto Order" },
+            new UpgradeConfig { type = UpgradeType.AutoWash, label = "Auto Wash" }
         };
     }
 
@@ -60,28 +74,13 @@ public sealed class WashUpgrades
         for (int i = 0; i < table.Length; i++)
         {
             _configs[i] = table[i];
-            _levels[i] = Mathf.Clamp(_levels[i], 1, Mathf.Max(1, _configs[i].maxLevel));
+            _levels[i] = Mathf.Clamp(_levels[i], 1, Prices[i].Length + 1);
         }
-        RefreshProgress();
     }
 
     public int GetLevel(UpgradeType type) => _levels[(int)type];
 
-    private void RefreshProgress()
-    {
-        int purchased = 0, available = 0;
-        for (int i = 0; i < _levels.Length; i++)
-        {
-            purchased += _levels[i] - 1;
-            available += _configs[i].maxLevel - 1;
-        }
-        HasUpgradesLeft = purchased < available;
-        priceScale = 1m;
-        for (int i = 0; i < purchased; i++)
-            priceScale *= GrowthPerPurchase;
-    }
-
-    public int GetMaxLevel(UpgradeType type) => Mathf.Max(1, _configs[(int)type].maxLevel);
+    public int GetMaxLevel(UpgradeType type) => Costs(type).Length + 1;
 
     public bool IsMaxed(UpgradeType type) => GetLevel(type) >= GetMaxLevel(type);
 
@@ -99,11 +98,7 @@ public sealed class WashUpgrades
         return config.baseValue + (GetLevel(type) - 1) * config.valuePerLevel;
     }
 
-    public decimal GetCost(UpgradeType type)
-    {
-        UpgradeConfig config = _configs[(int)type];
-        return PriceAtLevel(config.baseCost, config.costMultiplier, GetLevel(type));
-    }
+    public decimal GetCost(UpgradeType type) => IsMaxed(type) ? 0m : Costs(type)[GetLevel(type) - 1];
 
     public bool TryBuy(UpgradeType type, ref decimal balance)
     {
@@ -120,7 +115,6 @@ public sealed class WashUpgrades
 
         balance -= cost;
         _levels[(int)type]++;
-        RefreshProgress();
         return true;
     }
 
@@ -130,27 +124,14 @@ public sealed class WashUpgrades
         {
             _levels[i] = 1;
         }
-        RefreshProgress();
     }
 
     public decimal RegularPlatePrice => RestaurantRate(GetLevel(UpgradeType.Restaurant));
 
-    public decimal RestaurantRate(int level)
-    {
-        var restaurant = _configs[(int)UpgradeType.Restaurant];
-        return PriceAtLevel(restaurant.baseValue, restaurant.valuePerLevel, level);
-    }
+    public decimal RestaurantRate(int level) => RestaurantRates[level - 1];
 
-    public decimal BatchPrice(int restaurant) => PriceAtLevel(0.01f, 2f, restaurant);
+    public decimal BatchPrice(int restaurant) => 0.01m * (1 << (restaurant - 1));
 
-    private decimal PriceAtLevel(float startingPrice, float multiplier, int level)
-    {
-        decimal rate = priceScale * (decimal)Mathf.Max(0f, startingPrice);
-        decimal growth = (decimal)Mathf.Max(1f, multiplier);
-        for (int i = 1; i < level; i++)
-            rate *= growth;
-        return Math.Round(rate, 2, MidpointRounding.AwayFromZero);
-    }
     public float EraseStrength => Mathf.Clamp(GetValue(UpgradeType.Soap), 0.01f, 5f);
     public float BrushRadius => Mathf.Clamp(GetValue(UpgradeType.Sponge), 0.03f, 0.8f);
     public float ShiftDuration => Mathf.Max(1f, GetValue(UpgradeType.Timer));
@@ -186,9 +167,6 @@ public sealed class WashUpgrades
                 {
                     type = entry.type,
                     label = string.IsNullOrWhiteSpace(entry.label) ? defaults[index].label : entry.label,
-                    baseCost = Mathf.Max(0f, entry.baseCost),
-                    costMultiplier = Mathf.Max(1f, entry.costMultiplier),
-                    maxLevel = Mathf.Max(1, entry.maxLevel),
                     baseValue = entry.baseValue,
                     valuePerLevel = entry.valuePerLevel
                 };

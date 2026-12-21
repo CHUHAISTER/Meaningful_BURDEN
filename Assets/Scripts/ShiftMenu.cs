@@ -135,8 +135,6 @@ public sealed class ShiftMenu
         paymentNote.text = run.NextTarget.HasValue
             ? $"Next target on day {run.DueDay + WashRun.ShiftsPerPeriod}: {Dollars(run.NextTarget.Value)}"
             : "Final payment period";
-        if (run.CanUpgrade && upgrades.HasUpgradesLeft)
-            hint.text = $"Each upgrade raises rates and prices by {(WashUpgrades.GrowthPerPurchase - 1) * 100:0}%.    Click or press Enter to continue.";
         if (run.PaymentRequired)
         {
             action.gameObject.SetActive(false);
@@ -159,7 +157,11 @@ public sealed class ShiftMenu
             bool affordable = run.CanUpgrade && !maxed && run.Balance >= cost;
 
             row.NameText.text = $"{upgrades.GetLabel(row.Type)}  Lv.{level}/{maxLevel}";
-            row.CostText.text = maxed ? "MAX" : Dollars(cost);
+            if (row.Type == UpgradeType.AutoOrder || row.Type == UpgradeType.AutoWash)
+                row.NameText.text = upgrades.GetLabel(row.Type) + (row.Type == UpgradeType.AutoWash ? $" ({WashRound.AutoWashSeconds:0.0}s)" : " (best rate)");
+            if (row.Type == UpgradeType.Restaurant && !maxed)
+                row.NameText.text += $"  > {Dollars(upgrades.RestaurantRate(level + 1))}";
+            row.CostText.text = maxed ? (maxLevel == 2 ? "ON" : "MAX") : Dollars(cost);
             row.Button.interactable = affordable;
 
             if (maxed)
@@ -198,15 +200,15 @@ public sealed class ShiftMenu
     {
         var types = (UpgradeType[])Enum.GetValues(typeof(UpgradeType));
         var rows = new UpgradeRow[types.Length];
-        float startY = 74f;
-        float stepY = 42f;
+        float startY = 78f;
+        float stepY = 33f;
 
         for (int i = 0; i < types.Length; i++)
         {
             UpgradeType type = types[i];
             float y = startY - i * stepY;
 
-            var rect = Box(card, type + " button", 0, y, 324, 36, AffordableBg);
+            var rect = Box(card, type + " button", 0, y, 332, 30, AffordableBg);
             var bg = rect.GetComponent<Image>();
             bg.raycastTarget = true;
 
@@ -220,8 +222,8 @@ public sealed class ShiftMenu
             button.colors = colors;
             button.onClick.AddListener(() => OnUpgradeClicked?.Invoke(type));
 
-            var nameText = Label(rect, type.ToString(), -66, 0, 172, 32, 16, Color.white, TextAnchor.MiddleLeft);
-            var costText = Label(rect, "", 88, 0, 128, 32, 16, Mint, TextAnchor.MiddleRight);
+            var nameText = Label(rect, type.ToString(), -51, 0, 214, 28, 15, Color.white, TextAnchor.MiddleLeft);
+            var costText = Label(rect, "", 109, 0, 100, 28, 15, Mint, TextAnchor.MiddleRight);
 
             rows[i] = new UpgradeRow
             {

@@ -3,8 +3,9 @@ using System;
 public sealed class WashRun
 {
     public const int ShiftsPerPeriod = 4;
-    // Cumulative amounts due on days 4, 8, 12, 16 and 20.
-    private static readonly decimal[] Targets = { 10m, 177.83m, 3_162.28m, 56_234.13m, 1_000_000m };
+    // Cumulative payments due every four shifts.
+    private static readonly decimal[] Targets =
+        { 10m, 35m, 75m, 150m, 400m, 800m, 2000m, 5000m, 15000m, 45000m, 100000m, 200000m };
     public static int ShiftCount => ShiftsPerPeriod * Targets.Length;
     public static decimal FinalTarget => Targets[Targets.Length - 1];
 

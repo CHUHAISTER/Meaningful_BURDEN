@@ -158,8 +158,18 @@ public class PlateScrubber : MonoBehaviour
         return layer;
     }
 
+    public void SetAutoProgress(float progress)
+    {
+        CleanProgress = progress;
+        if (_runtimeMaterial != null && _runtimeMaterial.HasProperty("_Color"))
+            _runtimeMaterial.color = new Color(1f, 1f, 1f, 1f - progress);
+        OnProgressChanged?.Invoke(progress);
+    }
+
     public void ResetPlate()
     {
+        if (_runtimeMaterial != null && _runtimeMaterial.HasProperty("_Color"))
+            _runtimeMaterial.color = Color.white;
         IsClean = false;
         CleanProgress = 0f;
         _hasLastUV = false;

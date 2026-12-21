@@ -3,6 +3,7 @@ using System.Collections.Generic;
 
 public sealed class WashRound
 {
+    public const double AutoWashSeconds = 0.3;
     public const int BatchSize = 10;
     public const decimal DefaultGoldenMultiplier = 5m;
 
@@ -12,6 +13,10 @@ public sealed class WashRound
     private readonly decimal goldenMultiplier;
     private readonly double duration;
     private readonly decimal openingBalance;
+    private readonly bool autoOrder;
+    private readonly bool autoWash;
+    private double washStart;
+    private int washedSinceStart;
     private double? deadline;
     private bool awaitingPlate;
 
@@ -29,11 +34,13 @@ public sealed class WashRound
     public decimal Balance => openingBalance + NetEarnings;
     public decimal LastPayment { get; private set; }
     public decimal CurrentRate => batches.Count == 0 ? 0m : batches.Peek();
-    public decimal GoldenRate => Math.Round(CurrentRate * goldenMultiplier, 2, MidpointRounding.AwayFromZero);
+    public decimal GoldenRate => CurrentRate * goldenMultiplier;
 
     public WashRound(WashUpgrades upgrades, decimal goldenMultiplier, decimal openingBalance)
     {
         this.openingBalance = openingBalance;
+        autoOrder = upgrades.AutoOrder;
+        autoWash = upgrades.AutoWash;
         duration = upgrades.ShiftDuration;
         this.goldenMultiplier = Math.Max(1m, goldenMultiplier);
         rates = new decimal[upgrades.GetLevel(UpgradeType.Restaurant)];
@@ -58,6 +65,12 @@ public sealed class WashRound
         if (!CanAfford(restaurant) || Remaining(now) <= 0)
             return false;
 
+        // Automatic refills continue the same clock across batch boundaries.
+        if (RemainingPlates == 0 && (!Started || !autoOrder))
+        {
+            washStart = now;
+            washedSinceStart = 0;
+        }
         OrderCosts += OrderCost(restaurant);
         deadline ??= now + duration;
         batches.Enqueue(rates[restaurant - 1]);
@@ -65,11 +78,46 @@ public sealed class WashRound
         return true;
     }
 
-    public bool TryCompletePlate(double now, bool golden)
+    public bool TryAutoOrder(double now)
     {
-        if (awaitingPlate || RemainingPlates == 0 || Remaining(now) <= 0)
+        if (!autoOrder || RemainingPlates != 0 || (autoWash && Remaining(now) < AutoWashSeconds))
             return false;
 
+        for (int level = rates.Length; level > 0; level--)
+            if (TryOrder(level, now))
+                return true;
+        return false;
+    }
+
+    public float WashProgress(double now) =>
+        (float)((now - washStart) / AutoWashSeconds - washedSinceStart);
+
+    public bool TryAutoWash(double now, bool golden)
+    {
+        // Use scheduled completion times so slower frames don't reduce throughput.
+        double due = washStart + (washedSinceStart + 1) * AutoWashSeconds;
+        if (!autoWash || !Started || due > now || due > deadline.Value || RemainingPlates == 0)
+            return false;
+
+        washedSinceStart++;
+        CreditPlate(golden);
+        TryAutoOrder(due);
+        return true;
+    }
+
+    public bool TryCompletePlate(double now, bool golden)
+    {
+        if (autoWash || awaitingPlate || RemainingPlates == 0 || Remaining(now) <= 0)
+            return false;
+
+        CreditPlate(golden);
+        TryAutoOrder(now);
+        awaitingPlate = true;
+        return true;
+    }
+
+    private void CreditPlate(bool golden)
+    {
         LastPayment = golden ? GoldenRate : CurrentRate;
         if (golden)
         {
@@ -85,8 +133,6 @@ public sealed class WashRound
         RemainingPlates--;
         if (RemainingPlates % BatchSize == 0)
             batches.Dequeue();
-        awaitingPlate = true;
-        return true;
     }
 
     public void BeginNextPlate() => awaitingPlate = false;

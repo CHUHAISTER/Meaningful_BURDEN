@@ -38,7 +38,7 @@ public sealed class WashGame : MonoBehaviour
 
     private decimal CurrentRegularPrice => upgrades.RegularPlatePrice;
     private decimal GoldenMultiplier => (decimal)Mathf.Max(1f, goldenPlateMultiplier);
-    private decimal CurrentGoldenPrice => Math.Round(CurrentRegularPrice * GoldenMultiplier, 2, MidpointRounding.AwayFromZero);
+    private decimal CurrentGoldenPrice => CurrentRegularPrice * GoldenMultiplier;
     private float CurrentGoldenChance => upgrades.GoldenChance;
 
     private void Start()
@@ -81,6 +81,9 @@ public sealed class WashGame : MonoBehaviour
         hud.HideMenu();
         hud.BeginOrders(upgrades);
         HidePlate();
+        double now = Time.timeAsDouble;
+        if (round.TryAutoOrder(now))
+            ShowFirstPlate(now);
         hud.Show(round, (int)Math.Ceiling(upgrades.ShiftDuration));
     }
 
@@ -98,10 +101,20 @@ public sealed class WashGame : MonoBehaviour
         if (!round.TryOrder(restaurant, now) || !needsPlate)
             return;
 
+        ShowFirstPlate(now);
+    }
+
+    private void ShowFirstPlate(double now)
+    {
         plateRenderer.enabled = foamRenderer.enabled = true;
         hud.HideOrderPrompt();
         PreparePlate();
         scrubber.enabled = false;
+        if (upgrades.AutoWash)
+        {
+            MovePlate(Vector3.zero);
+            return;
+        }
         swapping = incoming = true;
         swapStart = now - PulseDuration - swapDuration * 0.5;
         AnimateSwap(PulseDuration + swapDuration * 0.5f);
@@ -162,6 +175,9 @@ public sealed class WashGame : MonoBehaviour
 
         double now = Time.timeAsDouble;
         int seconds = (int)Math.Ceiling(round.Remaining(now));
+        if (upgrades.AutoWash && round.RemainingPlates > 0)
+            UpdateAutoWash(now);
+
         var input = Pointer.current;
         if (seconds > 0 && input != null && input.press.wasPressedThisFrame &&
             hud.TryGetRestaurantAt(input.position.ReadValue(), out int restaurant))
@@ -222,7 +238,29 @@ public sealed class WashGame : MonoBehaviour
         swapping = true;
         incoming = false;
         swapStart = Time.timeAsDouble;
-        rewardStart = swapStart;
+        ShowReward(swapStart);
+    }
+
+    private void UpdateAutoWash(double now)
+    {
+        while (round.TryAutoWash(now, golden))
+        {
+            ShowReward(now);
+            if (round.RemainingPlates == 0)
+            {
+                HidePlate();
+                return;
+            }
+            PreparePlate();
+        }
+
+        float progress = Mathf.Clamp01(round.WashProgress(now));
+        scrubber.SetAutoProgress(progress);
+    }
+
+    private void ShowReward(double now)
+    {
+        rewardStart = now;
         hud.SetReward(round.LastPayment);
         hud.AnimateReward(0f, gameCamera.WorldToViewportPoint(plateHome));
     }

@@ -196,7 +196,7 @@ public sealed class WashHud : IDisposable
     public void SetReward(decimal amount) => reward.text = "+" + Dollars(amount);
 
     internal static string Dollars(decimal amount) =>
-        (amount < 0 ? "-$" : "$") + Math.Abs(amount).ToString("N2", CultureInfo.InvariantCulture);
+        (amount < 0 ? "-$" : "$") + Math.Abs(amount).ToString("#,##0.00#", CultureInfo.InvariantCulture);
 
     private Vector2 CanvasOffset(Vector2 viewportPoint) =>
         Vector2.Scale(viewportPoint - Vector2.one * 0.5f, screen.rect.size);
